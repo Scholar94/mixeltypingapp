@@ -10,6 +10,7 @@ import {
   Compass,
   Flag,
   Gamepad2,
+  Gauge,
   Layers,
   Plane,
   Rocket,
@@ -17,6 +18,7 @@ import {
   SpellCheck,
   Swords,
   Utensils,
+  Waves,
   Wind,
 } from 'lucide-react';
 import { ChildProfile } from '../../types/mixel';
@@ -47,6 +49,7 @@ import {
   RobotFactoryBuilder,
   SkySquadronDefender,
 } from './RealisticCanvasGames';
+import { CrocodileRiverSnap, TurboCarRacing } from './CrocodileAndRacingGames';
 
 interface GameCatalogItem {
   id: string;
@@ -240,6 +243,26 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     icon: Bot,
     accent: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60',
   },
+  {
+    id: 'crocodile_snap',
+    number: 19,
+    title: 'Crocodile River Snap',
+    category: 'Arcade',
+    description: 'Swim-animated crocodiles approach the tropical river dock—type each word to splash-feed them safely!',
+    focus: 'Fast scanning & lane reflexes',
+    icon: Waves,
+    accent: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60',
+  },
+  {
+    id: 'turbo_racing',
+    number: 20,
+    title: 'Turbo Car Racing',
+    category: 'Adventure',
+    description: 'Weave through 4 asphalt speedway lanes with live RPM telemetry, nitro flames, and rival GT sports cars!',
+    focus: 'High-speed word bursts & nitro streaks',
+    icon: Gauge,
+    accent: 'text-rose-600 bg-rose-50 dark:bg-rose-950/60',
+  },
 ];
 
 interface TypingGamesHubProps {
@@ -279,6 +302,8 @@ export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameC
       case 'grand_prix': return <GrandPrixHighway {...commonProps} />;
       case 'castle_defense': return <CastleArchersDefense {...commonProps} />;
       case 'robot_factory': return <RobotFactoryBuilder {...commonProps} />;
+      case 'crocodile_snap': return <CrocodileRiverSnap {...commonProps} />;
+      case 'turbo_racing': return <TurboCarRacing {...commonProps} />;
     }
   }
 
@@ -293,7 +318,7 @@ export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameC
             Mixel Typing Arcade
           </h1>
           <p className="mt-1 text-slate-600 dark:text-slate-300">
-            Eighteen complete offline educational games with animated worlds to build reflexes, spelling, and typing speed.
+            Twenty complete offline educational games with animated worlds to build reflexes, spelling, and typing speed.
           </p>
         </div>
 
