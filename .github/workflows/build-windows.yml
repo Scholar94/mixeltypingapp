@@ -34,7 +34,7 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.toml') }}
 
       - name: Install frontend dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Generate Tauri RGBA Windows icons
         run: npx --yes @tauri-apps/cli@2 icon src/assets/images/mixel_mascot_happy_1797243617875.jpg

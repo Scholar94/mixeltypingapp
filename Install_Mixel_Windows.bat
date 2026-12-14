@@ -15,7 +15,7 @@ if %errorlevel% neq 0 (
 )
 
 echo [1/3] Installing local app packages...
-call npm install
+call npm install --legacy-peer-deps
 if %errorlevel% neq 0 (
     echo [Error] npm install failed. Check your internet connection for this one-time setup step.
     pause
