@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default offline desktop capability for MIXEL TYPING APP",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

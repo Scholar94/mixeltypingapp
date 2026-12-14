@@ -1,0 +1,603 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Compass, Rocket, Flag, BookOpenCheck } from 'lucide-react';
+import { soundEngine } from '../../utils/soundEngine';
+import { CommonGameProps, Difficulty, GameFrame, GamePhase, GameResult } from './ArcadeActionGames';
+
+const RACE_WORDS = [
+  'fast', 'zoom', 'dash', 'track', 'speed', 'wheel', 'turbo', 'spark', 'boost',
+  'steady', 'finish', 'winner', 'rocket', 'sprint', 'silver', 'smooth', 'stride',
+];
+
+const SPACE_WORDS = [
+  'orbit', 'comet', 'lunar', 'star', 'laser', 'nova', 'planet', 'meteor', 'galaxy',
+  'saturn', 'shield', 'nebula', 'cosmic', 'voyage', 'photon', 'apollo',
+];
+
+const TREASURE_STAGES = [
+  { name: 'Sunny Cove Gate', clue: 'Unlock the wooden pier gate', code: 'sand' },
+  { name: 'Emerald Jungle Vine', clue: 'Cut the enchanted vine lock', code: 'forest' },
+  { name: 'Silver River Bridge', clue: 'Raise the ancient stone drawbridge', code: 'bridge4' },
+  { name: 'Crystal Echo Cavern', clue: 'Echo the cavern passkey', code: 'Crystal!' },
+  { name: 'Golden Captain Vault', clue: 'Open Mixel’s grand chest', code: 'Gold#2026' },
+];
+
+const SENTENCE_PUZZLES: Array<{ before: string; answer: string; after: string; hint: string }> = [
+  { before: 'Every morning, the bright', answer: 'sun', after: 'rises over the quiet hills.', hint: 'Warm star in the sky' },
+  { before: 'Place your index fingers gently on F and', answer: 'J', after: 'to find the home row.', hint: 'Right-hand bump key' },
+  { before: 'The curious silver', answer: 'fox', after: 'leaped cleanly over the wooden fence.', hint: 'Clever forest animal' },
+  { before: 'Scientists gaze at distant galaxies through a', answer: 'telescope', after: 'on clear nights.', hint: 'Optical sky viewer' },
+  { before: 'Steady daily practice builds lasting', answer: 'accuracy', after: 'and confidence.', hint: 'Typing with minimal mistakes' },
+  { before: 'Always keep your wrists', answer: 'relaxed', after: 'and hovering slightly above the desk.', hint: 'Opposite of tense' },
+  { before: 'Astronauts train inside a giant space', answer: 'station', after: 'orbiting high above Earth.', hint: 'Orbital outpost' },
+  { before: 'Reading', answer: 'stories', after: 'improves both spelling and vocabulary.', hint: 'Plural of story' },
+];
+
+// GAME 2: MIXEL WORD RACE
+export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, onFinish, onExit }) => {
+  const [phase, setPhase] = useState<GamePhase>('TITLE');
+  const [difficulty, setDifficulty] = useState<Difficulty>('Easy');
+  const [playerPos, setPlayerPos] = useState(0);
+  const [botAPos, setBotAPos] = useState(0);
+  const [botBPos, setBotBPos] = useState(0);
+  const [currentWord, setCurrentWord] = useState('start');
+  const [typed, setTyped] = useState('');
+  const [score, setScore] = useState(0);
+  const [wordsTyped, setWordsTyped] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const finishRace = (won: boolean, finalScore: number, totalWords: number, sec: number) => {
+    const bonus = won ? 150 : 40;
+    const total = finalScore + bonus;
+    const wpm = Math.max(8, Math.round(totalWords / Math.max(0.2, sec / 60)));
+    const res: GameResult = {
+      gameId,
+      score: total,
+      wpm,
+      accuracy: won ? 96 : 88,
+      starsEarned: won ? 30 : 12,
+    };
+    setResult(res);
+    setPhase('OVER');
+    soundEngine.playSuccess();
+    onFinish(res);
+  };
+
+  const startGame = () => {
+    setPlayerPos(0);
+    setBotAPos(0);
+    setBotBPos(0);
+    setCurrentWord(RACE_WORDS[Math.floor(Math.random() * RACE_WORDS.length)]);
+    setTyped('');
+    setScore(0);
+    setWordsTyped(0);
+    setElapsed(0);
+    setResult(null);
+    setPhase('PLAYING');
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const botSpeed = difficulty === 'Easy' ? 0.45 : difficulty === 'Medium' ? 0.72 : 1.05;
+    const loop = window.setInterval(() => {
+      setElapsed((e) => e + 0.2);
+      setBotAPos((a) => {
+        const na = Math.min(100, a + botSpeed * (0.8 + Math.random() * 0.4));
+        if (na >= 100) finishRace(false, score, wordsTyped, elapsed);
+        return na;
+      });
+      setBotBPos((b) => Math.min(100, b + botSpeed * (0.7 + Math.random() * 0.5)));
+    }, 200);
+    return () => window.clearInterval(loop);
+  }, [phase, difficulty, score, wordsTyped, elapsed]);
+
+  const handleType = (val: string) => {
+    if (phase !== 'PLAYING') return;
+    const clean = val.trim().toLowerCase();
+    if (clean === currentWord) {
+      soundEngine.playCoin();
+      const nextWords = wordsTyped + 1;
+      const nextScore = score + currentWord.length * 20;
+      const nextPos = Math.min(100, playerPos + (difficulty === 'Easy' ? 12 : 10));
+      setWordsTyped(nextWords);
+      setScore(nextScore);
+      setPlayerPos(nextPos);
+      setTyped('');
+      if (nextPos >= 100) {
+        finishRace(true, nextScore, nextWords, Math.max(2, elapsed));
+      } else {
+        setCurrentWord(RACE_WORDS[Math.floor(Math.random() * RACE_WORDS.length)]);
+      }
+    } else {
+      setTyped(val.toLowerCase());
+    }
+  };
+
+  return (
+    <GameFrame
+      title="Mixel Word Race"
+      subtitle="Type each race word quickly to propel Mixel’s rover past the rival clock-bots!"
+      instructions={[
+        'Look at the glowing prompt word above the input box.',
+        'Type the word completely to surge forward down the race track.',
+        'Cross the 100% checkered flag first to claim the victory bonus!',
+      ]}
+      phase={phase}
+      difficulty={difficulty}
+      setDifficulty={setDifficulty}
+      score={score}
+      bestScore={bestScore}
+      onStart={startGame}
+      onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+      onRestart={startGame}
+      onExit={onExit}
+      result={result}
+    >
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+        {/* 3-Lane Race Track */}
+        <div className="space-y-4">
+          {[
+            { label: 'Mixel Rover (You)', pos: playerPos, color: 'bg-blue-600' },
+            { label: 'Spark Bot', pos: botAPos, color: 'bg-orange-500' },
+            { label: 'Cog Bot', pos: botBPos, color: 'bg-purple-500' },
+          ].map((racer) => (
+            <div key={racer.label} className="space-y-1">
+              <div className="flex justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span>{racer.label}</span>
+                <span className="font-mono-typing tabular-nums">{Math.round(racer.pos)}%</span>
+              </div>
+              <div className="relative h-8 w-full rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div
+                  className={`h-full ${racer.color} transition-all duration-150 flex items-center justify-end pr-2 text-white text-xs font-bold`}
+                  style={{ width: `${Math.max(8, racer.pos)}%` }}
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-5 text-center space-y-3">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Type this word to boost:</p>
+          <p className="font-mono-typing text-3xl font-bold tracking-wider text-blue-600 dark:text-blue-400">
+            {currentWord}
+          </p>
+          <input
+            ref={inputRef}
+            type="text"
+            value={typed}
+            onChange={(e) => handleType(e.target.value)}
+            disabled={phase !== 'PLAYING'}
+            placeholder="Type race word..."
+            className="mx-auto block w-full max-w-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-center font-mono-typing text-lg focus:border-blue-600 focus:outline-none"
+          />
+        </div>
+      </div>
+    </GameFrame>
+  );
+};
+
+// GAME 6: SPACE TYPING ADVENTURE
+interface Asteroid {
+  id: number;
+  word: string;
+  x: number;
+  y: number;
+  speed: number;
+}
+
+export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestScore, onFinish, onExit }) => {
+  const [phase, setPhase] = useState<GamePhase>('TITLE');
+  const [difficulty, setDifficulty] = useState<Difficulty>('Medium');
+  const [asteroids, setAsteroids] = useState<Asteroid[]>([]);
+  const [typed, setTyped] = useState('');
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(5);
+  const [timeLeft, setTimeLeft] = useState(50);
+  const [cleared, setCleared] = useState(0);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const nextId = useRef(1);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const finishMission = (finalScore: number, count: number) => {
+    const res: GameResult = {
+      gameId,
+      score: finalScore,
+      wpm: Math.max(10, Math.round(count * 2.2)),
+      accuracy: Math.min(100, 86 + Math.min(14, count)),
+      starsEarned: Math.max(10, Math.min(35, Math.round(finalScore / 30))),
+    };
+    setResult(res);
+    setPhase('OVER');
+    soundEngine.playSuccess();
+    onFinish(res);
+  };
+
+  const makeAsteroid = (diff: Difficulty): Asteroid => ({
+    id: nextId.current++,
+    word: SPACE_WORDS[Math.floor(Math.random() * SPACE_WORDS.length)],
+    x: 15 + Math.random() * 70,
+    y: 5,
+    speed: diff === 'Easy' ? 0.45 : diff === 'Medium' ? 0.65 : 0.88,
+  });
+
+  const startGame = () => {
+    setAsteroids([makeAsteroid(difficulty), makeAsteroid(difficulty)]);
+    setTyped('');
+    setScore(0);
+    setLives(5);
+    setTimeLeft(50);
+    setCleared(0);
+    setResult(null);
+    setPhase('PLAYING');
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const loop = window.setInterval(() => {
+      setAsteroids((prev) => {
+        let hit = 0;
+        const kept = prev
+          .map((a) => ({ ...a, y: a.y + a.speed }))
+          .filter((a) => {
+            if (a.y > 84) {
+              hit++;
+              return false;
+            }
+            return true;
+          });
+        if (hit > 0) {
+          soundEngine.playError();
+          setLives((l) => {
+            const nl = Math.max(0, l - hit);
+            if (nl === 0) finishMission(score, cleared);
+            return nl;
+          });
+        }
+        if (kept.length < 4 && Math.random() < 0.1) kept.push(makeAsteroid(difficulty));
+        return kept;
+      });
+    }, 60);
+    return () => window.clearInterval(loop);
+  }, [phase, difficulty, score, cleared]);
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const t = window.setInterval(() => {
+      setTimeLeft((p) => {
+        if (p <= 1) {
+          finishMission(score, cleared);
+          return 0;
+        }
+        return p - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phase, score, cleared]);
+
+  const handleType = (val: string) => {
+    if (phase !== 'PLAYING') return;
+    const clean = val.trim().toLowerCase();
+    const match = asteroids.find((a) => a.word === clean);
+    if (match) {
+      soundEngine.playLaser();
+      setAsteroids((prev) => prev.filter((a) => a.id !== match.id));
+      setScore((s) => s + match.word.length * 25);
+      setCleared((c) => c + 1);
+      setTyped('');
+    } else {
+      setTyped(val.toLowerCase());
+    }
+  };
+
+  return (
+    <GameFrame
+      title="Space Typing Adventure"
+      subtitle="Defend Mixel’s starship by typing incoming asteroid codes to fire precision lasers!"
+      instructions={[
+        'Meteor words drift downward toward your spaceship shield.',
+        'Type any meteor word to blast it cleanly out of orbit.',
+        'Survive all 50 seconds to complete the space sector mission!',
+      ]}
+      phase={phase}
+      difficulty={difficulty}
+      setDifficulty={setDifficulty}
+      score={score}
+      lives={lives}
+      timeLeft={timeLeft}
+      bestScore={bestScore}
+      onStart={startGame}
+      onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+      onRestart={startGame}
+      onExit={onExit}
+      result={result}
+    >
+      <div
+        onClick={() => inputRef.current?.focus()}
+        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white"
+      >
+        {asteroids.map((a) => (
+          <div
+            key={a.id}
+            style={{ left: `${a.x}%`, top: `${a.y}%`, transform: 'translate(-50%, -50%)' }}
+            className="absolute rounded-full border border-cyan-400/50 bg-slate-900 px-3.5 py-1.5 font-mono-typing text-sm font-bold text-amber-300 shadow-md"
+          >
+            {a.word}
+          </div>
+        ))}
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center">
+          <div className="rounded-full bg-blue-600 p-3 shadow-lg">
+            <Rocket className="h-6 w-6 text-white" />
+          </div>
+          <span className="mt-1 text-[11px] font-mono-typing text-sky-300">Sector Shield Active</span>
+        </div>
+      </div>
+      <input
+        ref={inputRef}
+        type="text"
+        value={typed}
+        onChange={(e) => handleType(e.target.value)}
+        disabled={phase !== 'PLAYING'}
+        placeholder="Type asteroid word to fire..."
+        className="mt-3 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 font-mono-typing text-base focus:border-blue-600 focus:outline-none"
+      />
+    </GameFrame>
+  );
+};
+
+// GAME 7: TYPING TREASURE HUNT
+export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScore, onFinish, onExit }) => {
+  const [phase, setPhase] = useState<GamePhase>('TITLE');
+  const [difficulty, setDifficulty] = useState<Difficulty>('Easy');
+  const [stageIdx, setStageIdx] = useState(0);
+  const [typed, setTyped] = useState('');
+  const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(60);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const finishHunt = (won: boolean, finalScore: number) => {
+    const res: GameResult = {
+      gameId,
+      score: finalScore,
+      wpm: Math.max(10, Math.round((stageIdx + 1) * 5)),
+      accuracy: won ? 97 : 85,
+      starsEarned: won ? 35 : 15,
+    };
+    setResult(res);
+    setPhase('OVER');
+    soundEngine.playSuccess();
+    onFinish(res);
+  };
+
+  const startGame = () => {
+    setStageIdx(0);
+    setTyped('');
+    setScore(0);
+    setTimeLeft(difficulty === 'Easy' ? 75 : difficulty === 'Medium' ? 60 : 45);
+    setResult(null);
+    setPhase('PLAYING');
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const t = window.setInterval(() => {
+      setTimeLeft((p) => {
+        if (p <= 1) {
+          finishHunt(false, score);
+          return 0;
+        }
+        return p - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phase, score]);
+
+  const currentStage = TREASURE_STAGES[stageIdx];
+
+  const handleType = (val: string) => {
+    if (phase !== 'PLAYING') return;
+    setTyped(val);
+    if (val.trim() === currentStage.code) {
+      soundEngine.playCoin();
+      const nextScore = score + 100 + timeLeft * 2;
+      setScore(nextScore);
+      setTyped('');
+      if (stageIdx + 1 >= TREASURE_STAGES.length) {
+        finishHunt(true, nextScore + 150);
+      } else {
+        setStageIdx((i) => i + 1);
+      }
+    }
+  };
+
+  return (
+    <GameFrame
+      title="Typing Treasure Hunt"
+      subtitle="Solve all 5 island passkeys—including capitals, numbers, and symbols—to open the Golden Vault!"
+      instructions={[
+        'Follow Mixel’s 5-stop treasure map from Sunny Cove to the Golden Vault.',
+        'Type each exact passkey (watch capital letters and symbols carefully on later chests!).',
+        'Unlock all 5 stages before the island tide timer hits zero.',
+      ]}
+      phase={phase}
+      difficulty={difficulty}
+      setDifficulty={setDifficulty}
+      score={score}
+      timeLeft={timeLeft}
+      bestScore={bestScore}
+      onStart={startGame}
+      onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+      onRestart={startGame}
+      onExit={onExit}
+      result={result}
+    >
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+        <div className="grid grid-cols-5 gap-2">
+          {TREASURE_STAGES.map((st, idx) => {
+            const done = idx < stageIdx;
+            const active = idx === stageIdx;
+            return (
+              <div
+                key={st.name}
+                className={`rounded-xl border p-3 text-center text-xs font-semibold transition-colors ${
+                  done
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300'
+                    : active
+                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-500 text-amber-800 dark:text-amber-300'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                }`}
+              >
+                <Compass className="h-4 w-4 mx-auto mb-1" />
+                Stage {idx + 1}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="rounded-xl bg-amber-50/70 dark:bg-slate-950 border border-amber-200 dark:border-slate-800 p-6 text-center space-y-3">
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+            Stage {stageIdx + 1}: {currentStage.name}
+          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{currentStage.clue}</p>
+          <p className="font-mono-typing text-3xl font-bold text-slate-900 dark:text-white tracking-wide">
+            {currentStage.code}
+          </p>
+          <input
+            ref={inputRef}
+            type="text"
+            value={typed}
+            onChange={(e) => handleType(e.target.value)}
+            disabled={phase !== 'PLAYING'}
+            placeholder="Type exact passkey..."
+            className="mx-auto block w-full max-w-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-center font-mono-typing text-lg focus:border-blue-600 focus:outline-none"
+          />
+        </div>
+      </div>
+    </GameFrame>
+  );
+};
+
+// GAME 8: SENTENCE BUILDER
+export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, onFinish, onExit }) => {
+  const [phase, setPhase] = useState<GamePhase>('TITLE');
+  const [difficulty, setDifficulty] = useState<Difficulty>('Easy');
+  const [index, setIndex] = useState(0);
+  const [typed, setTyped] = useState('');
+  const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(60);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const finishBuilder = (finalScore: number, solved: number) => {
+    const res: GameResult = {
+      gameId,
+      score: finalScore,
+      wpm: Math.max(12, solved * 4),
+      accuracy: 95,
+      starsEarned: Math.max(10, Math.min(35, Math.round(finalScore / 25))),
+    };
+    setResult(res);
+    setPhase('OVER');
+    soundEngine.playSuccess();
+    onFinish(res);
+  };
+
+  const startGame = () => {
+    setIndex(0);
+    setTyped('');
+    setScore(0);
+    setTimeLeft(60);
+    setResult(null);
+    setPhase('PLAYING');
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const t = window.setInterval(() => {
+      setTimeLeft((p) => {
+        if (p <= 1) {
+          finishBuilder(score, index);
+          return 0;
+        }
+        return p - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phase, score, index]);
+
+  const current = SENTENCE_PUZZLES[index % SENTENCE_PUZZLES.length];
+
+  const handleType = (val: string) => {
+    if (phase !== 'PLAYING') return;
+    setTyped(val);
+    if (val.trim() === current.answer) {
+      soundEngine.playCoin();
+      const nextScore = score + current.answer.length * 25;
+      setScore(nextScore);
+      setTyped('');
+      if (index + 1 >= SENTENCE_PUZZLES.length) {
+        finishBuilder(nextScore + 100, SENTENCE_PUZZLES.length);
+      } else {
+        setIndex((i) => i + 1);
+      }
+    }
+  };
+
+  return (
+    <GameFrame
+      title="Sentence Builder"
+      subtitle="Complete meaningful sentences by typing the exact highlighted missing word!"
+      instructions={[
+        'Read each sentence carefully along with its meaning hint.',
+        'Type the missing word (watch capital letters if shown!).',
+        'Complete all 8 sentences before time runs out.',
+      ]}
+      phase={phase}
+      difficulty={difficulty}
+      setDifficulty={setDifficulty}
+      score={score}
+      timeLeft={timeLeft}
+      bestScore={bestScore}
+      onStart={startGame}
+      onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+      onRestart={startGame}
+      onExit={onExit}
+      result={result}
+    >
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span className="flex items-center gap-1.5">
+            <BookOpenCheck className="h-4 w-4 text-purple-600" />
+            Sentence {index + 1} of {SENTENCE_PUZZLES.length}
+          </span>
+          <span>Hint: {current.hint}</span>
+        </div>
+
+        <p className="text-xl sm:text-2xl leading-relaxed text-slate-900 dark:text-white">
+          {current.before}{' '}
+          <span className="inline-block rounded-lg border-2 border-dashed border-blue-500 bg-blue-50 dark:bg-blue-950/60 px-3 py-0.5 font-mono-typing font-bold text-blue-700 dark:text-blue-300">
+            {difficulty === 'Hard' ? '_'.repeat(current.answer.length) : current.answer}
+          </span>{' '}
+          {current.after}
+        </p>
+
+        <input
+          ref={inputRef}
+          type="text"
+          value={typed}
+          onChange={(e) => handleType(e.target.value)}
+          disabled={phase !== 'PLAYING'}
+          placeholder="Type the missing word here..."
+          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 font-mono-typing text-lg focus:border-blue-600 focus:outline-none"
+        />
+      </div>
+    </GameFrame>
+  );
+};
