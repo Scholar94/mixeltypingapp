@@ -167,6 +167,8 @@ export interface AppSettings {
   backgroundMusic: boolean;
   musicVolume: number; // 0 to 1
   muted: boolean;
+  voiceCoach: boolean;
+  voiceRate: number; // 0.7 to 1.3
   reducedAnimations: boolean;
   keyboardLayout: KeyboardLayoutId;
   showFingerGuides: boolean;

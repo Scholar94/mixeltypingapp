@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
+import { Pause, Play, RotateCcw, CheckCircle2, AlertTriangle, Clock, Volume2 } from 'lucide-react';
 import { AppSettings, LearningMode, PracticeSession } from '../types/mixel';
 import { calculateTypingMetrics, formatDuration } from '../utils/typingMetrics';
 import { soundEngine } from '../utils/soundEngine';
+import { voiceCoach } from '../utils/voiceCoach';
 import { InteractiveKeyboard } from './InteractiveKeyboard';
 import { MascotMood, MixelMascot } from './MixelMascot';
 
@@ -124,6 +125,9 @@ export const TypingEngine: React.FC<TypingEngineProps> = ({
 
     if (passed) {
       soundEngine.playSuccess();
+      voiceCoach.speak(`Great job ${studentName}! You finished at ${finalSnap.wpm} words per minute with ${finalSnap.accuracy} percent accuracy.`);
+    } else {
+      voiceCoach.speak(`Session complete. Keep focusing on accuracy to beat ${targetAccuracy} percent next round.`);
     }
 
     const session: PracticeSession = {
@@ -219,6 +223,9 @@ export const TypingEngine: React.FC<TypingEngineProps> = ({
       } else {
         setLastErrorFlash(true);
         soundEngine.playError();
+        if (expectedChar) {
+          voiceCoach.speakKeyPrompt(expectedChar, true, 1600);
+        }
       }
 
       // Record adaptive stats for expected character
@@ -340,6 +347,20 @@ export const TypingEngine: React.FC<TypingEngineProps> = ({
               {isPaused ? 'Resume' : 'Pause'}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (nextRequiredChar) {
+                voiceCoach.speakKeyPrompt(nextRequiredChar, true, 0);
+              }
+            }}
+            title="Hear which key and finger comes next"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 whitespace-nowrap shrink-0"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Speak Key
+          </button>
 
           <button
             type="button"

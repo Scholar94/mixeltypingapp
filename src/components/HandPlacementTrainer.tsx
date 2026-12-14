@@ -6,9 +6,11 @@ import {
   Keyboard,
   RotateCcw,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
 import { KeyboardLayoutId } from '../types/mixel';
 import { soundEngine } from '../utils/soundEngine';
+import { voiceCoach } from '../utils/voiceCoach';
 import { InteractiveKeyboard } from './InteractiveKeyboard';
 import { MixelMascot } from './MixelMascot';
 
@@ -135,6 +137,7 @@ export const HandPlacementTrainer: React.FC<HandPlacementTrainerProps> = ({
       setStepIdx(nextStep);
       if (nextStep >= stage.sequence.length) {
         soundEngine.playSuccess();
+        voiceCoach.speak(`Awesome! You completed ${stage.shortTitle}.`);
         setCompletedStages((prev) =>
           prev.includes(stage.id) ? prev : [...prev, stage.id]
         );
@@ -143,6 +146,7 @@ export const HandPlacementTrainer: React.FC<HandPlacementTrainerProps> = ({
           text: `Awesome! You completed ${stage.shortTitle}.`,
         });
       } else {
+        voiceCoach.speakKeyPrompt(stage.sequence[nextStep], true, 250);
         setFeedback({
           type: 'ok',
           text: `Nice! Now press ${
@@ -152,6 +156,7 @@ export const HandPlacementTrainer: React.FC<HandPlacementTrainerProps> = ({
       }
     } else if (normalized.length === 1) {
       soundEngine.playError();
+      voiceCoach.speakKeyPrompt(expected, true, 700);
       setFeedback({
         type: 'hint',
         text: `You pressed ${normalized === ' ' ? 'SPACE' : normalized.toUpperCase()} — look at the highlighted finger and press ${
@@ -160,6 +165,13 @@ export const HandPlacementTrainer: React.FC<HandPlacementTrainerProps> = ({
       });
     }
   };
+
+  useEffect(() => {
+    voiceCoach.speak(`${stage.title}. ${stage.goal}`);
+    return () => {
+      voiceCoach.stop();
+    };
+  }, [stage.id, stage.title, stage.goal]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -204,14 +216,24 @@ export const HandPlacementTrainer: React.FC<HandPlacementTrainerProps> = ({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => selectStage(stageIdx)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 self-start whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Replay Stage
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <button
+              type="button"
+              onClick={() => voiceCoach.speak(`${stage.title}. ${stage.goal} ${stage.coachTip}`, { force: true })}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 whitespace-nowrap shrink-0"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              Speak Guide
+            </button>
+            <button
+              type="button"
+              onClick={() => selectStage(stageIdx)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Replay Stage
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">

@@ -39,24 +39,26 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
   const [playerPos, setPlayerPos] = useState(0);
   const [botAPos, setBotAPos] = useState(0);
   const [botBPos, setBotBPos] = useState(0);
+  const [playerLaps, setPlayerLaps] = useState(1);
+  const [botALaps, setBotALaps] = useState(1);
   const [currentWord, setCurrentWord] = useState('start');
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [wordsTyped, setWordsTyped] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const finishRace = (won: boolean, finalScore: number, totalWords: number, sec: number) => {
     const bonus = won ? 150 : 40;
     const total = finalScore + bonus;
-    const wpm = Math.max(8, Math.round(totalWords / Math.max(0.2, sec / 60)));
+    const wpm = Math.max(8, Math.round(totalWords / Math.max(0.25, sec / 60)));
     const res: GameResult = {
       gameId,
       score: total,
       wpm,
-      accuracy: won ? 96 : 88,
-      starsEarned: won ? 30 : 12,
+      accuracy: won ? 96 : 90,
+      starsEarned: won ? 35 : 18,
     };
     setResult(res);
     setPhase('OVER');
@@ -68,11 +70,13 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     setPlayerPos(0);
     setBotAPos(0);
     setBotBPos(0);
+    setPlayerLaps(1);
+    setBotALaps(1);
     setCurrentWord(RACE_WORDS[Math.floor(Math.random() * RACE_WORDS.length)]);
     setTyped('');
     setScore(0);
     setWordsTyped(0);
-    setElapsed(0);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -80,20 +84,38 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
-    const botSpeed = difficulty === 'Easy' ? 0.45 : difficulty === 'Medium' ? 0.72 : 1.05;
+    const botSpeed = difficulty === 'Easy' ? 0.36 : difficulty === 'Medium' ? 0.56 : 0.78;
     const loop = window.setInterval(() => {
-      setElapsed((e) => e + 0.2);
-      setBotAPos((a) => Math.min(100, a + botSpeed * (0.8 + Math.random() * 0.4)));
-      setBotBPos((b) => Math.min(100, b + botSpeed * (0.7 + Math.random() * 0.5)));
+      setBotAPos((a) => {
+        const next = a + botSpeed * (0.8 + Math.random() * 0.4);
+        if (next >= 100) {
+          setBotALaps((l) => l + 1);
+          return next - 100;
+        }
+        return next;
+      });
+      setBotBPos((b) => {
+        const next = b + botSpeed * (0.7 + Math.random() * 0.5);
+        return next >= 100 ? next - 100 : next;
+      });
     }, 200);
     return () => window.clearInterval(loop);
   }, [phase, difficulty]);
 
   useEffect(() => {
-    if (phase === 'PLAYING' && botAPos >= 100) {
-      finishRace(false, score, wordsTyped, elapsed);
+    if (phase !== 'PLAYING') return;
+    const t = window.setInterval(() => {
+      setTimeLeft((p) => Math.max(0, p - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      const won = playerLaps > botALaps || (playerLaps === botALaps && playerPos >= botAPos);
+      finishRace(won, score, wordsTyped, 120);
     }
-  }, [phase, botAPos]);
+  }, [phase, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
@@ -101,17 +123,19 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     if (clean === currentWord) {
       soundEngine.playCoin();
       const nextWords = wordsTyped + 1;
-      const nextScore = score + currentWord.length * 20;
-      const nextPos = Math.min(100, playerPos + (difficulty === 'Easy' ? 12 : 10));
+      let nextScore = score + currentWord.length * 20;
+      const rawPos = playerPos + (difficulty === 'Easy' ? 14 : 12);
+      if (rawPos >= 100) {
+        nextScore += 120;
+        setPlayerLaps((l) => l + 1);
+        setPlayerPos(rawPos - 100);
+      } else {
+        setPlayerPos(rawPos);
+      }
       setWordsTyped(nextWords);
       setScore(nextScore);
-      setPlayerPos(nextPos);
       setTyped('');
-      if (nextPos >= 100) {
-        finishRace(true, nextScore, nextWords, Math.max(2, elapsed));
-      } else {
-        setCurrentWord(RACE_WORDS[Math.floor(Math.random() * RACE_WORDS.length)]);
-      }
+      setCurrentWord(RACE_WORDS[Math.floor(Math.random() * RACE_WORDS.length)]);
     } else {
       setTyped(val.toLowerCase());
     }
@@ -120,16 +144,17 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
   return (
     <GameFrame
       title="Mixel Word Race"
-      subtitle="Type each race word quickly to propel Mixel’s rover past the rival clock-bots!"
+      subtitle="Type each race word quickly to propel Mixel’s rover across multi-lap races for 2 full minutes!"
       instructions={[
         'Look at the glowing prompt word above the input box.',
-        'Type the word completely to surge forward down the race track.',
-        'Cross the 100% checkered flag first to claim the victory bonus!',
+        'Type the word completely to surge forward and stack Lap Bonuses.',
+        'Finish the 2-minute Grand Prix ahead of the rival clock-bots to win!',
       ]}
       phase={phase}
       difficulty={difficulty}
       setDifficulty={setDifficulty}
       score={score}
+      timeLeft={timeLeft}
       bestScore={bestScore}
       onStart={startGame}
       onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
@@ -138,11 +163,15 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
       result={result}
     >
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+        <div className="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Your Lap: {playerLaps}</span>
+          <span>Words Boosted: {wordsTyped}</span>
+        </div>
         {/* 3-Lane Race Track */}
         <div className="space-y-4 rounded-2xl bg-slate-800 p-4 border border-slate-700">
           {[
-            { label: 'Mixel Rover (You)', pos: playerPos, color: 'bg-gradient-to-r from-blue-600 to-sky-400' },
-            { label: 'Spark Bot', pos: botAPos, color: 'bg-gradient-to-r from-orange-600 to-amber-400' },
+            { label: `Mixel Rover (Lap ${playerLaps})`, pos: playerPos, color: 'bg-gradient-to-r from-blue-600 to-sky-400' },
+            { label: `Spark Bot (Lap ${botALaps})`, pos: botAPos, color: 'bg-gradient-to-r from-orange-600 to-amber-400' },
             { label: 'Cog Bot', pos: botBPos, color: 'bg-gradient-to-r from-purple-600 to-fuchsia-400' },
           ].map((racer) => (
             <div key={racer.label} className="space-y-1">
@@ -198,7 +227,7 @@ export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestSc
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(50);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [cleared, setCleared] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const nextId = useRef(1);
@@ -235,7 +264,7 @@ export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestSc
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(50);
+    setTimeLeft(120);
     setCleared(0);
     setResult(null);
     setPhase('PLAYING');
@@ -304,7 +333,7 @@ export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestSc
       instructions={[
         'Meteor words drift downward toward your spaceship shield.',
         'Type any meteor word to blast it cleanly out of orbit.',
-        'Survive all 50 seconds to complete the space sector mission!',
+        'Survive all 2 minutes to complete the space sector mission!',
       ]}
       phase={phase}
       difficulty={difficulty}
@@ -367,7 +396,8 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
   const [stageIdx, setStageIdx] = useState(0);
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(60);
+  const [expedition, setExpedition] = useState(1);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -375,9 +405,9 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
     const res: GameResult = {
       gameId,
       score: finalScore,
-      wpm: Math.max(10, Math.round((stageIdx + 1) * 5)),
-      accuracy: won ? 97 : 85,
-      starsEarned: won ? 35 : 15,
+      wpm: Math.max(10, Math.round((expedition * 5 + stageIdx + 1) * 4)),
+      accuracy: won ? 97 : 90,
+      starsEarned: Math.max(15, Math.min(40, Math.round(finalScore / 35))),
     };
     setResult(res);
     setPhase('OVER');
@@ -387,9 +417,10 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
 
   const startGame = () => {
     setStageIdx(0);
+    setExpedition(1);
     setTyped('');
     setScore(0);
-    setTimeLeft(difficulty === 'Easy' ? 75 : difficulty === 'Medium' ? 60 : 45);
+    setTimeLeft(difficulty === 'Easy' ? 150 : 120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -405,7 +436,7 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
 
   useEffect(() => {
     if (phase === 'PLAYING' && timeLeft === 0) {
-      finishHunt(false, score);
+      finishHunt(expedition > 1 || stageIdx >= 3, score);
     }
   }, [phase, timeLeft]);
 
@@ -416,11 +447,13 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
     setTyped(val);
     if (val.trim() === currentStage.code) {
       soundEngine.playCoin();
-      const nextScore = score + 100 + timeLeft * 2;
+      const isFinalInCycle = stageIdx + 1 >= TREASURE_STAGES.length;
+      const nextScore = score + 100 + (isFinalInCycle ? 150 : 0);
       setScore(nextScore);
       setTyped('');
-      if (stageIdx + 1 >= TREASURE_STAGES.length) {
-        finishHunt(true, nextScore + 150);
+      if (isFinalInCycle) {
+        setExpedition((ex) => ex + 1);
+        setStageIdx(0);
       } else {
         setStageIdx((i) => i + 1);
       }
@@ -473,7 +506,7 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
 
         <div className="rounded-xl bg-amber-50/70 dark:bg-slate-950 border border-amber-200 dark:border-slate-800 p-6 text-center space-y-3">
           <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-            Stage {stageIdx + 1}: {currentStage.name}
+            Island {expedition} · Stage {stageIdx + 1}: {currentStage.name}
           </p>
           <p className="text-sm text-slate-600 dark:text-slate-300">{currentStage.clue}</p>
           <p className="font-mono-typing text-3xl font-bold text-slate-900 dark:text-white tracking-wide">
@@ -501,7 +534,7 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(60);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -509,9 +542,9 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     const res: GameResult = {
       gameId,
       score: finalScore,
-      wpm: Math.max(12, solved * 4),
+      wpm: Math.max(12, Math.round(solved * 2.5)),
       accuracy: 95,
-      starsEarned: Math.max(10, Math.min(35, Math.round(finalScore / 25))),
+      starsEarned: Math.max(12, Math.min(40, Math.round(finalScore / 30))),
     };
     setResult(res);
     setPhase('OVER');
@@ -523,7 +556,7 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     setIndex(0);
     setTyped('');
     setScore(0);
-    setTimeLeft(60);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -550,14 +583,11 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     setTyped(val);
     if (val.trim() === current.answer) {
       soundEngine.playCoin();
-      const nextScore = score + current.answer.length * 25;
+      const roundComplete = (index + 1) % SENTENCE_PUZZLES.length === 0;
+      const nextScore = score + current.answer.length * 25 + (roundComplete ? 100 : 0);
       setScore(nextScore);
       setTyped('');
-      if (index + 1 >= SENTENCE_PUZZLES.length) {
-        finishBuilder(nextScore + 100, SENTENCE_PUZZLES.length);
-      } else {
-        setIndex((i) => i + 1);
-      }
+      setIndex((i) => i + 1);
     }
   };
 
@@ -568,7 +598,7 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
       instructions={[
         'Read each sentence carefully along with its meaning hint.',
         'Type the missing word (watch capital letters if shown!).',
-        'Complete all 8 sentences before time runs out.',
+        'Build as many story sentences as you can during the 2-minute round.',
       ]}
       phase={phase}
       difficulty={difficulty}
@@ -586,7 +616,7 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <BookOpenCheck className="h-4 w-4 text-purple-600" />
-            Sentence {index + 1} of {SENTENCE_PUZZLES.length}
+            Sentence {index + 1} (Round {Math.floor(index / SENTENCE_PUZZLES.length) + 1})
           </span>
           <span>Hint: {current.hint}</span>
         </div>

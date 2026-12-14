@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sparkles, Volume2 } from 'lucide-react';
+import { voiceCoach } from '../utils/voiceCoach';
 
 export type MascotMood = 'happy' | 'encourage' | 'celebrate' | 'coach';
 
@@ -93,9 +94,15 @@ export const MixelMascot: React.FC<MixelMascotProps> = ({
       {mood === 'celebrate' && (
         <Sparkles className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
       )}
-      {mood === 'coach' && (
-        <Volume2 className="h-4 w-4 shrink-0 text-purple-500 opacity-70" aria-hidden="true" />
-      )}
+      <button
+        type="button"
+        onClick={() => voiceCoach.speak(message, { force: true })}
+        title="Listen to Mixel's tip"
+        aria-label="Listen to Mixel's tip"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+      >
+        <Volume2 className="h-4 w-4" />
+      </button>
     </div>
   );
 };

@@ -186,7 +186,7 @@ export const SkySquadronDefender: React.FC<CommonGameProps> = ({
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(50);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -272,7 +272,7 @@ export const SkySquadronDefender: React.FC<CommonGameProps> = ({
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(50);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -665,7 +665,7 @@ export const MixelKitchenChef: React.FC<CommonGameProps> = ({
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(55);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -738,7 +738,7 @@ export const MixelKitchenChef: React.FC<CommonGameProps> = ({
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(55);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -1117,7 +1117,7 @@ export const OceanSubmarineExplorer: React.FC<CommonGameProps> = ({
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(50);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1199,7 +1199,7 @@ export const OceanSubmarineExplorer: React.FC<CommonGameProps> = ({
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(50);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -1523,7 +1523,7 @@ export const GrandPrixHighway: React.FC<CommonGameProps> = ({
   const [difficulty, setDifficulty] = useState<Difficulty>('Medium');
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1580,7 +1580,7 @@ export const GrandPrixHighway: React.FC<CommonGameProps> = ({
     typedRef.current = '';
     setTyped('');
     setScore(0);
-    setTimeLeft(45);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -1896,7 +1896,7 @@ export const CastleArchersDefense: React.FC<CommonGameProps> = ({
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(50);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1965,7 +1965,7 @@ export const CastleArchersDefense: React.FC<CommonGameProps> = ({
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(50);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -2269,7 +2269,7 @@ export const RobotFactoryBuilder: React.FC<CommonGameProps> = ({
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(55);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -2340,7 +2340,7 @@ export const RobotFactoryBuilder: React.FC<CommonGameProps> = ({
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(55);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);

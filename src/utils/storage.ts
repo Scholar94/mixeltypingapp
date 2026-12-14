@@ -74,6 +74,8 @@ export function createDefaultSettings(): AppSettings {
     backgroundMusic: false,
     musicVolume: 0.25,
     muted: false,
+    voiceCoach: true,
+    voiceRate: 0.95,
     reducedAnimations: false,
     keyboardLayout: 'qwerty_us',
     showFingerGuides: true,
@@ -331,7 +333,13 @@ export function loadDatabase(): AppDatabaseState {
       saveDatabase(init);
       return init;
     }
-    return parsed;
+    return {
+      ...parsed,
+      settings: {
+        ...createDefaultSettings(),
+        ...parsed.settings,
+      },
+    };
   } catch {
     const init = createInitialDatabase();
     saveDatabase(init);

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, Eye, Keyboard, Play, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, Keyboard, Play, Sparkles, Volume2 } from 'lucide-react';
 import { CURRICULUM_LEVELS } from '../../data/curriculum';
 import { AppSettings, ChildProfile, CurriculumLesson, PracticeSession } from '../../types/mixel';
+import { voiceCoach } from '../../utils/voiceCoach';
 import { InteractiveKeyboard } from '../InteractiveKeyboard';
 import { MixelMascot } from '../MixelMascot';
 import { TypingEngine } from '../TypingEngine';
@@ -38,6 +39,17 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
     }, 650);
     return () => window.clearInterval(t);
   }, [activeLesson, stage]);
+
+  // Spoken instruction when viewing a lesson explanation
+  useEffect(() => {
+    if (!activeLesson || stage !== 'EXPLAIN') return;
+    voiceCoach.speak(
+      `${activeLesson.title}. ${activeLesson.subtitle}. ${activeLesson.explanation[0] || ''}`
+    );
+    return () => {
+      voiceCoach.stop();
+    };
+  }, [activeLesson?.id, stage]);
 
   if (activeLesson) {
     const demoText = activeLesson.demonstrationSequence;
@@ -112,6 +124,19 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
               </ul>
             </div>
             <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  voiceCoach.speak(
+                    `${activeLesson.title}. ${activeLesson.explanation.join(' ')}`,
+                    { force: true }
+                  )
+                }
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+              >
+                <Volume2 className="h-4 w-4" />
+                Listen to Lesson
+              </button>
               <button
                 type="button"
                 onClick={() => setStage('DEMO')}

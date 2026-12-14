@@ -8,10 +8,12 @@ import {
   Car,
   Castle,
   Compass,
+  Crosshair,
   Flag,
   Gamepad2,
   Gauge,
   Layers,
+  Music,
   Plane,
   Rocket,
   Sparkles,
@@ -50,12 +52,14 @@ import {
   SkySquadronDefender,
 } from './RealisticCanvasGames';
 import { CrocodileRiverSnap, TurboCarRacing } from './CrocodileAndRacingGames';
+import { AlphaPulseArena, KeystrokeSymphony } from './SingleLetterGames';
 
 interface GameCatalogItem {
   id: string;
   number: number;
   title: string;
   category: 'Arcade' | 'Adventure' | 'Skill';
+  isSingleLetter?: boolean;
   description: string;
   focus: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -68,6 +72,7 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     number: 1,
     title: 'Mixel Balloon Pop',
     category: 'Arcade',
+    isSingleLetter: true,
     description: 'Pop floating sky balloons by typing their letters and words before they drift away.',
     focus: 'Letter recognition & quick reaction',
     icon: Wind,
@@ -98,6 +103,7 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     number: 4,
     title: 'Falling Letters',
     category: 'Arcade',
+    isSingleLetter: true,
     description: 'Clear cascading letter and word blocks before they strike the shield floor.',
     focus: 'All-row scanning & accuracy',
     icon: Layers,
@@ -148,6 +154,7 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     number: 9,
     title: 'Alphabet Challenge',
     category: 'Skill',
+    isSingleLetter: true,
     description: 'Race through A-Z, reverse Z-A, and row-specific letter drills with zero typos.',
     focus: 'Pure alphabet recall',
     icon: Sparkles,
@@ -263,6 +270,28 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     icon: Gauge,
     accent: 'text-rose-600 bg-rose-50 dark:bg-rose-950/60',
   },
+  {
+    id: 'keystroke_rhythm',
+    number: 21,
+    title: 'Keystroke Rhythm Studio',
+    category: 'Arcade',
+    isSingleLetter: true,
+    description: '8-lane finger-colored single-letter rhythm arena with instant keystroke capture, strike rings, and voice callouts.',
+    focus: 'Finger-lane precision & spoken callouts',
+    icon: Music,
+    accent: 'text-violet-600 bg-violet-50 dark:bg-violet-950/60',
+  },
+  {
+    id: 'alpha_pulse',
+    number: 22,
+    title: 'Alpha Pulse Reflexes',
+    category: 'Skill',
+    isSingleLetter: true,
+    description: 'Studio-grade single-letter target radar with live QWERTY mastery sweep, finger cues, and voice guidance.',
+    focus: 'Instant A–Z recall & accuracy',
+    icon: Crosshair,
+    accent: 'text-cyan-600 bg-cyan-50 dark:bg-cyan-950/60',
+  },
 ];
 
 interface TypingGamesHubProps {
@@ -272,7 +301,7 @@ interface TypingGamesHubProps {
 
 export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameComplete }) => {
   const [activeGameId, setActiveGameId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'All' | 'Arcade' | 'Adventure' | 'Skill'>('All');
+  const [filter, setFilter] = useState<'All' | 'Single Letter' | 'Arcade' | 'Adventure' | 'Skill'>('All');
 
   const getBest = (id: string) => profile.gameScores[id]?.bestScore || 0;
 
@@ -304,11 +333,17 @@ export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameC
       case 'robot_factory': return <RobotFactoryBuilder {...commonProps} />;
       case 'crocodile_snap': return <CrocodileRiverSnap {...commonProps} />;
       case 'turbo_racing': return <TurboCarRacing {...commonProps} />;
+      case 'keystroke_rhythm': return <KeystrokeSymphony {...commonProps} />;
+      case 'alpha_pulse': return <AlphaPulseArena {...commonProps} />;
     }
   }
 
   const visibleGames =
-    filter === 'All' ? GAMES_CATALOG : GAMES_CATALOG.filter((g) => g.category === filter);
+    filter === 'All'
+      ? GAMES_CATALOG
+      : filter === 'Single Letter'
+      ? GAMES_CATALOG.filter((g) => g.isSingleLetter)
+      : GAMES_CATALOG.filter((g) => g.category === filter);
 
   return (
     <div className="space-y-6">
@@ -318,12 +353,12 @@ export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameC
             Mixel Typing Arcade
           </h1>
           <p className="mt-1 text-slate-600 dark:text-slate-300">
-            Twenty complete offline educational games with animated worlds to build reflexes, spelling, and typing speed.
+            Twenty-two complete offline educational games with animated worlds, finger-guided single-letter drills, and voice callouts.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start">
-          {(['All', 'Arcade', 'Adventure', 'Skill'] as const).map((cat) => (
+        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start">
+          {(['All', 'Single Letter', 'Arcade', 'Adventure', 'Skill'] as const).map((cat) => (
             <button
               key={cat}
               type="button"

@@ -177,7 +177,7 @@ export const CrocodileRiverSnap: React.FC<CommonGameProps> = ({
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(55);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -260,7 +260,7 @@ export const CrocodileRiverSnap: React.FC<CommonGameProps> = ({
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(55);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -776,7 +776,7 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
   const [difficulty, setDifficulty] = useState<Difficulty>('Medium');
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(55);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -784,7 +784,8 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
   const typedRef = useRef('');
 
   const stateRef = useRef({
-    playerProgress: 0, // meters out of 1200
+    playerProgress: 0,
+    lap: 1,
     playerLaneY: 225,
     targetLaneY: 225,
     playerSpeedKmh: 120,
@@ -801,7 +802,7 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
     finished: false,
   });
 
-  const RACE_DISTANCE = 1200;
+  const RACE_DISTANCE = 1500;
 
   const completeGame = useCallback(
     (wonFirstPlace = false) => {
@@ -830,6 +831,7 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
     const rivalBase = difficulty === 'Easy' ? 16.5 : difficulty === 'Medium' ? 20.5 : 24.5;
     stateRef.current = {
       playerProgress: 40,
+      lap: 1,
       playerLaneY: 235,
       targetLaneY: 235,
       playerSpeedKmh: 125,
@@ -852,7 +854,7 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
     typedRef.current = '';
     setTyped('');
     setScore(0);
-    setTimeLeft(55);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -1018,10 +1020,13 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
         r.progress += r.baseSpeedMps * (0.92 + Math.sin(timeSec + r.id) * 0.12) * dt;
       }
 
-      if (st.playerProgress >= RACE_DISTANCE) {
-        const won = st.rivals.every((r) => st.playerProgress >= r.progress);
-        completeGame(won);
-        return;
+      const nextLap = Math.floor(st.playerProgress / RACE_DISTANCE) + 1;
+      if (nextLap > st.lap) {
+        st.lap = nextLap;
+        st.score += 200;
+        st.popups.push({ x: 240, y: st.playerLaneY - 58, text: `LAP ${st.lap}! +200`, life: 1.3 });
+        setScore(st.score);
+        soundEngine.playAchievement();
       }
 
       st.smoke = st.smoke
@@ -1191,12 +1196,13 @@ export const TurboCarRacing: React.FC<CommonGameProps> = ({
           ctx.textAlign = 'center';
           ctx.fillText(`POS ${rankLabel}`, 308, 376);
 
-          // Distance Track Bar to Finish
-          const pct = Math.min(1, st.playerProgress / RACE_DISTANCE);
+          // Distance Track Bar for Current Lap
+          const lapMeters = Math.round(st.playerProgress % RACE_DISTANCE);
+          const pct = Math.min(1, lapMeters / RACE_DISTANCE);
           ctx.textAlign = 'left';
           ctx.font = '12px "Plus Jakarta Sans", sans-serif';
           ctx.fillStyle = '#cbd5e1';
-          ctx.fillText(`RACE DISTANCE: ${Math.min(RACE_DISTANCE, Math.round(st.playerProgress))}m / ${RACE_DISTANCE}m`, 380, 364);
+          ctx.fillText(`LAP ${st.lap} · ${lapMeters}m / ${RACE_DISTANCE}m`, 380, 364);
           drawRoundedRect(ctx, 380, 374, 412, 12, 6);
           ctx.fillStyle = '#1e293b';
           ctx.fill();

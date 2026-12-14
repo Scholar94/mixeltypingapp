@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Heart, Pause, Play, RotateCcw, Star, Trophy } from 'lucide-react';
+import { Heart, Pause, Play, RotateCcw, Star, Trophy, Volume2 } from 'lucide-react';
 import { soundEngine } from '../../utils/soundEngine';
+import { getFingerGuideForChar, voiceCoach } from '../../utils/voiceCoach';
 
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 export type GamePhase = 'TITLE' | 'PLAYING' | 'PAUSED' | 'OVER';
@@ -92,7 +93,7 @@ export const GameFrame: React.FC<{
               </div>
               {typeof timeLeft === 'number' && (
                 <div className="text-sm font-semibold font-mono-typing tabular-nums text-slate-700 dark:text-slate-200">
-                  Time: {timeLeft}s
+                  Time: {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}
                 </div>
               )}
               {typeof lives === 'number' && (
@@ -269,7 +270,7 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [hits, setHits] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
@@ -277,6 +278,7 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   const inputRef = useRef<HTMLInputElement>(null);
 
   const finishGame = (finalScore: number, finalHits: number, finalMistakes: number, elapsedSec: number) => {
+    voiceCoach.stop();
     const acc = Math.max(0, Math.min(100, Math.round((finalHits / Math.max(1, finalHits + finalMistakes)) * 100)));
     const wpm = Math.max(5, Math.round((finalHits * (difficulty === 'Easy' ? 1 : 4)) / 5 / Math.max(0.25, elapsedSec / 60)));
     const starsEarned = Math.max(5, Math.min(35, Math.round(finalScore / 25)));
@@ -299,13 +301,22 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(45);
+    setTimeLeft(120);
     setHits(0);
     setMistakes(0);
     setResult(null);
     setPhase('PLAYING');
+    if (difficulty === 'Easy' && initial[0]) {
+      voiceCoach.speakKeyPrompt(initial[0].text, true, 0);
+    }
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+
+  useEffect(() => {
+    return () => {
+      voiceCoach.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
@@ -352,7 +363,7 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
 
   useEffect(() => {
     if (phase === 'PLAYING' && (lives === 0 || timeLeft === 0)) {
-      finishGame(score, hits, mistakes, 45 - timeLeft);
+      finishGame(score, hits, mistakes, 120 - timeLeft);
     }
   }, [phase, lives, timeLeft]);
 
@@ -368,14 +379,34 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
       setScore((s) => s + match.text.length * 20);
       setHits((h) => h + 1);
       setTyped('');
+      if (difficulty === 'Easy' && kept[0]) {
+        voiceCoach.speakKeyPrompt(kept[0].text, false, 650);
+      }
     } else if (difficulty === 'Easy' && clean.length >= 1) {
       soundEngine.playError();
       setMistakes((m) => m + 1);
       setTyped('');
+      if (itemsRef.current[0]) {
+        voiceCoach.speakKeyPrompt(itemsRef.current[0].text, true, 1400);
+      }
     } else {
       setTyped(val.toLowerCase());
     }
   };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING' || difficulty !== 'Easy') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (document.activeElement === inputRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
+        e.preventDefault();
+        handleType(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   return (
     <GameFrame
@@ -421,7 +452,9 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
         </svg>
 
         {items.map((b) => {
-          const balloonHex = ['#2563EB', '#9333EA', '#EA580C', '#059669'][b.colorIdx];
+          const isSingle = b.text.length === 1;
+          const fingerGuide = isSingle ? getFingerGuideForChar(b.text) : null;
+          const balloonHex = fingerGuide ? fingerGuide.hex : ['#2563EB', '#9333EA', '#EA580C', '#059669'][b.colorIdx];
           const isMatchPrefix = typed.length > 0 && b.text.startsWith(typed);
           return (
             <div
@@ -432,11 +465,16 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
               <div className="relative flex flex-col items-center">
                 <div
                   style={{ background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), ${balloonHex} 58%)` }}
-                  className={`flex min-w-16 h-20 items-center justify-center rounded-[50%_50%_48%_48%/54%_54%_46%_46%] border-2 px-4 font-mono-typing text-lg font-extrabold text-white shadow-lg ${
+                  className={`flex min-w-16 h-20 flex-col items-center justify-center rounded-[50%_50%_48%_48%/54%_54%_46%_46%] border-2 px-4 font-mono-typing text-lg font-extrabold text-white shadow-lg ${
                     isMatchPrefix ? 'border-amber-300 scale-110' : 'border-white/50'
                   }`}
                 >
-                  {b.text}
+                  <span className={isSingle ? 'text-2xl leading-none uppercase' : ''}>{b.text}</span>
+                  {fingerGuide && (
+                    <span className="mt-0.5 text-[9px] font-sans font-bold uppercase tracking-wider text-white/90">
+                      {fingerGuide.shortLabel}
+                    </span>
+                  )}
                 </div>
                 <div style={{ borderTopColor: balloonHex }} className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent -mt-0.5" />
                 <svg width="16" height="30" viewBox="0 0 16 30" aria-hidden="true">
@@ -461,9 +499,19 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
           value={typed}
           onChange={(e) => handleType(e.target.value)}
           disabled={phase !== 'PLAYING'}
-          placeholder="Type balloon letter or word here..."
+          placeholder={difficulty === 'Easy' ? 'Press any letter key directly on your keyboard...' : 'Type balloon word here...'}
           className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 font-mono-typing text-base focus:border-blue-600 focus:outline-none"
         />
+        {items[0] && (
+          <button
+            type="button"
+            onClick={() => voiceCoach.speakKeyPrompt(items[0].text, items[0].text.length === 1, 0)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 px-4 py-3 text-xs font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0"
+          >
+            <Volume2 className="h-4 w-4" />
+            Speak Key
+          </button>
+        )}
       </div>
     </GameFrame>
   );
@@ -487,7 +535,7 @@ export const KeyboardNinja: React.FC<CommonGameProps> = ({ gameId, bestScore, on
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [hits, setHits] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const nextId = useRef(1);
@@ -529,7 +577,7 @@ export const KeyboardNinja: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     setScore(0);
     setCombo(0);
     setLives(5);
-    setTimeLeft(45);
+    setTimeLeft(120);
     setHits(0);
     setResult(null);
     setPhase('PLAYING');
@@ -675,13 +723,14 @@ export const FallingLetters: React.FC<CommonGameProps> = ({ gameId, bestScore, o
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [hits, setHits] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const nextId = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const finishGame = (finalScore: number, finalHits: number) => {
+    voiceCoach.stop();
     const res: GameResult = {
       gameId,
       score: finalScore,
@@ -707,12 +756,21 @@ export const FallingLetters: React.FC<CommonGameProps> = ({ gameId, bestScore, o
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(45);
+    setTimeLeft(120);
     setHits(0);
     setResult(null);
     setPhase('PLAYING');
+    if (difficulty === 'Easy' && initial[0]) {
+      voiceCoach.speakKeyPrompt(initial[0].text, true, 0);
+    }
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+
+  useEffect(() => {
+    return () => {
+      voiceCoach.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
@@ -773,13 +831,34 @@ export const FallingLetters: React.FC<CommonGameProps> = ({ gameId, bestScore, o
       setScore((s) => s + match.text.length * 20);
       setHits((h) => h + 1);
       setTyped('');
+      if (difficulty === 'Easy' && nextTiles[0]) {
+        voiceCoach.speakKeyPrompt(nextTiles[0].text, false, 650);
+      }
     } else if (difficulty === 'Easy' && clean.length >= 1) {
       soundEngine.playError();
       setTyped('');
+      const lowest = [...tilesRef.current].sort((a, b) => b.y - a.y)[0];
+      if (lowest) {
+        voiceCoach.speakKeyPrompt(lowest.text, true, 1400);
+      }
     } else {
       setTyped(val.toLowerCase());
     }
   };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING' || difficulty !== 'Easy') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (document.activeElement === inputRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
+        e.preventDefault();
+        handleType(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   return (
     <GameFrame
@@ -807,26 +886,54 @@ export const FallingLetters: React.FC<CommonGameProps> = ({ gameId, bestScore, o
         onClick={() => inputRef.current?.focus()}
         className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-b from-slate-50 to-indigo-50 dark:from-slate-950 dark:to-slate-900"
       >
-        {tiles.map((t) => (
-          <div
-            key={t.id}
-            style={{ left: `${t.x}%`, top: `${t.y}%`, transform: 'translate(-50%, -50%)' }}
-            className={`absolute rounded-xl border-2 px-3.5 py-2 font-mono-typing text-lg font-bold shadow-xs ${LANE_COLORS[t.colorIdx]}`}
-          >
-            {t.text}
-          </div>
-        ))}
+        {tiles.map((t) => {
+          const isSingle = t.text.length === 1;
+          const fingerGuide = isSingle ? getFingerGuideForChar(t.text) : null;
+          return (
+            <div
+              key={t.id}
+              style={{
+                left: `${t.x}%`,
+                top: `${t.y}%`,
+                transform: 'translate(-50%, -50%)',
+                ...(fingerGuide ? { backgroundColor: fingerGuide.hex, borderColor: 'rgba(255,255,255,0.55)' } : {}),
+              }}
+              className={`absolute flex flex-col items-center rounded-xl border-2 px-3.5 py-2 font-mono-typing text-lg font-bold shadow-md text-white ${
+                fingerGuide ? '' : LANE_COLORS[t.colorIdx]
+              }`}
+            >
+              <span className={isSingle ? 'text-xl uppercase leading-none' : ''}>{t.text}</span>
+              {fingerGuide && (
+                <span className="mt-0.5 text-[9px] font-sans font-bold uppercase tracking-wider text-white/90">
+                  {fingerGuide.shortLabel}
+                </span>
+              )}
+            </div>
+          );
+        })}
         <div className="absolute bottom-0 inset-x-0 h-3 bg-emerald-500/80" />
       </div>
-      <input
-        ref={inputRef}
-        type="text"
-        value={typed}
-        onChange={(e) => handleType(e.target.value)}
-        disabled={phase !== 'PLAYING'}
-        placeholder="Type falling letter or word..."
-        className="mt-3 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 font-mono-typing text-base focus:border-blue-600 focus:outline-none"
-      />
+      <div className="mt-3 flex items-center gap-3">
+        <input
+          ref={inputRef}
+          type="text"
+          value={typed}
+          onChange={(e) => handleType(e.target.value)}
+          disabled={phase !== 'PLAYING'}
+          placeholder={difficulty === 'Easy' ? 'Press any letter key directly on your keyboard...' : 'Type falling word...'}
+          className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 font-mono-typing text-base focus:border-blue-600 focus:outline-none"
+        />
+        {tiles[0] && (
+          <button
+            type="button"
+            onClick={() => voiceCoach.speakKeyPrompt(tiles[0].text, tiles[0].text.length === 1, 0)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 px-4 py-3 text-xs font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0"
+          >
+            <Volume2 className="h-4 w-4" />
+            Speak Key
+          </button>
+        )}
+      </div>
     </GameFrame>
   );
 };
@@ -840,7 +947,7 @@ export const WordCatcher: React.FC<CommonGameProps> = ({ gameId, bestScore, onFi
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(5);
-  const [timeLeft, setTimeLeft] = useState(50);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [caught, setCaught] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const nextId = useRef(1);
@@ -883,7 +990,7 @@ export const WordCatcher: React.FC<CommonGameProps> = ({ gameId, bestScore, onFi
     setTyped('');
     setScore(0);
     setLives(5);
-    setTimeLeft(50);
+    setTimeLeft(120);
     setCaught(0);
     setResult(null);
     setPhase('PLAYING');

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Award, Calculator, SpellCheck, Sparkles } from 'lucide-react';
+import { Award, Calculator, SpellCheck, Sparkles, Volume2 } from 'lucide-react';
 import { soundEngine } from '../../utils/soundEngine';
+import { getFingerGuideForChar, voiceCoach } from '../../utils/voiceCoach';
 import { CommonGameProps, Difficulty, GameFrame, GamePhase, GameResult } from './ArcadeActionGames';
 
 const ALPHABET_ROUNDS = [
@@ -36,7 +37,7 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
   const [roundIdx, setRoundIdx] = useState(0);
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [errors, setErrors] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,13 +45,14 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
   const sequence = ALPHABET_ROUNDS[roundIdx % ALPHABET_ROUNDS.length];
 
   const finishChallenge = (finalScore: number, finalErrors: number, charsDone: number) => {
+    voiceCoach.stop();
     const acc = Math.max(50, Math.round((charsDone / Math.max(1, charsDone + finalErrors)) * 100));
     const res: GameResult = {
       gameId,
       score: finalScore,
-      wpm: Math.max(10, Math.round(charsDone / 5 / 0.75)),
+      wpm: Math.max(10, Math.round(charsDone / 5 / 2)),
       accuracy: acc,
-      starsEarned: Math.max(8, Math.min(35, Math.round(finalScore / 25))),
+      starsEarned: Math.max(10, Math.min(40, Math.round(finalScore / 35))),
     };
     setResult(res);
     setPhase('OVER');
@@ -59,15 +61,26 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
   };
 
   const startGame = () => {
-    setRoundIdx(difficulty === 'Easy' ? 0 : difficulty === 'Medium' ? 2 : 1);
+    const startRound = difficulty === 'Easy' ? 0 : difficulty === 'Medium' ? 2 : 1;
+    setRoundIdx(startRound);
     setTyped('');
     setScore(0);
     setErrors(0);
-    setTimeLeft(45);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
+    const firstKey = ALPHABET_ROUNDS[startRound % ALPHABET_ROUNDS.length][0];
+    if (firstKey) {
+      voiceCoach.speakKeyPrompt(firstKey, true, 0);
+    }
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+
+  useEffect(() => {
+    return () => {
+      voiceCoach.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
@@ -83,38 +96,68 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
     }
   }, [phase, timeLeft]);
 
-  const handleType = (val: string) => {
+  const handleSingleKey = (ch: string) => {
     if (phase !== 'PLAYING') return;
     const expectedNext = sequence[typed.length];
-    if (val.length > typed.length) {
-      const ch = val[val.length - 1];
-      if (ch === expectedNext) {
-        soundEngine.playKeyClick();
-        const nextTyped = val;
-        setTyped(nextTyped);
-        const nextScore = score + 15;
-        setScore(nextScore);
-        if (nextTyped.length >= sequence.length) {
-          soundEngine.playCoin();
-          setScore(nextScore + 100);
-          setTyped('');
-          setRoundIdx((r) => r + 1);
-        }
+    const normalized = ch.toLowerCase();
+    if (normalized === expectedNext) {
+      soundEngine.playKeyClick();
+      const nextTyped = typed + normalized;
+      setTyped(nextTyped);
+      const nextScore = score + 15;
+      setScore(nextScore);
+      if (nextTyped.length >= sequence.length) {
+        soundEngine.playCoin();
+        setScore(nextScore + 100);
+        setTyped('');
+        const nextRound = roundIdx + 1;
+        setRoundIdx(nextRound);
+        const firstNext = ALPHABET_ROUNDS[nextRound % ALPHABET_ROUNDS.length][0];
+        if (firstNext) voiceCoach.speakKeyPrompt(firstNext, false, 300);
       } else {
-        soundEngine.playError();
-        setErrors((e) => e + 1);
+        voiceCoach.speakKeyPrompt(sequence[nextTyped.length], false, 480);
+      }
+    } else {
+      soundEngine.playError();
+      setErrors((e) => e + 1);
+      if (expectedNext) {
+        voiceCoach.speakKeyPrompt(expectedNext, true, 1200);
       }
     }
   };
 
+  const handleType = (val: string) => {
+    if (phase !== 'PLAYING') return;
+    if (val.length > typed.length) {
+      handleSingleKey(val[val.length - 1]);
+    }
+  };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (document.activeElement === inputRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.key.length === 1) {
+        e.preventDefault();
+        handleSingleKey(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const activeChar = sequence[typed.length] || 'a';
+  const activeGuide = getFingerGuideForChar(activeChar);
+
   return (
     <GameFrame
       title="Alphabet Challenge"
-      subtitle="Master A-Z, reverse Z-A, and mixed row letter sprints in rapid sequence!"
+      subtitle="Master A-Z, reverse Z-A, and mixed row letter sprints with live finger cues and voice callouts!"
       instructions={[
-        'Type each glowing letter in order without skipping ahead.',
-        'Wrong keys are blocked gently so you build pure accuracy.',
-        'Complete as many alphabet combinations as possible in 45 seconds!',
+        'Type each glowing letter in order—no need to click an input box.',
+        'Wrong keys are blocked gently and the voice coach tells you which finger to use.',
+        'Complete as many alphabet combinations as possible in 2 minutes!',
       ]}
       phase={phase}
       difficulty={difficulty}
@@ -123,32 +166,57 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
       timeLeft={timeLeft}
       bestScore={bestScore}
       onStart={startGame}
-      onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+      onTogglePause={() => {
+        voiceCoach.stop();
+        setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'));
+      }}
       onRestart={startGame}
-      onExit={onExit}
+      onExit={() => {
+        voiceCoach.stop();
+        onExit();
+      }}
       result={result}
     >
       <div
         onClick={() => inputRef.current?.focus()}
         className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5"
       >
-        <div className="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-          <span>Round {roundIdx + 1}</span>
-          <span>Mistakes: {errors}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Round {roundIdx + 1} · Mistakes: {errors}</span>
+          <span className="font-mono-typing text-slate-900 dark:text-white">
+            Next:{' '}
+            <strong style={{ color: activeGuide.hex }} className="uppercase text-sm">
+              {activeChar === ' ' ? 'Space' : activeChar}
+            </strong>{' '}
+            · {activeGuide.label} (Home {activeGuide.homeKey})
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              voiceCoach.speakKeyPrompt(activeChar, true, 0);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 px-3 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap shrink-0"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Speak Letter
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-1.5 justify-center py-4">
           {sequence.split('').map((ch, idx) => {
             const done = idx < typed.length;
             const current = idx === typed.length;
+            const chGuide = getFingerGuideForChar(ch);
             return (
               <span
                 key={idx}
-                className={`inline-flex h-10 min-w-8 items-center justify-center rounded-lg border px-2 font-mono-typing text-lg font-bold ${
+                style={current ? { backgroundColor: chGuide.hex, borderColor: chGuide.hex } : undefined}
+                className={`inline-flex h-11 min-w-9 items-center justify-center rounded-lg border px-2 font-mono-typing text-lg font-bold transition-transform ${
                   done
                     ? 'bg-emerald-500 text-white border-emerald-600'
                     : current
-                    ? 'bg-blue-600 text-white border-blue-700 ring-2 ring-blue-300'
+                    ? 'text-white scale-110 shadow-md ring-2 ring-amber-300'
                     : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
               >
@@ -164,7 +232,7 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
           value={typed}
           onChange={(e) => handleType(e.target.value)}
           disabled={phase !== 'PLAYING'}
-          placeholder="Click here and type the highlighted letter..."
+          placeholder="Press the highlighted letter directly on your keyboard..."
           className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 text-center font-mono-typing text-lg focus:border-blue-600 focus:outline-none"
         />
       </div>
@@ -201,7 +269,7 @@ export const NumberChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [solved, setSolved] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -209,9 +277,9 @@ export const NumberChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     const res: GameResult = {
       gameId,
       score: finalScore,
-      wpm: Math.max(8, count * 3),
+      wpm: Math.max(8, Math.round(count * 1.5)),
       accuracy: 96,
-      starsEarned: Math.max(8, Math.min(35, Math.round(finalScore / 25))),
+      starsEarned: Math.max(10, Math.min(40, Math.round(finalScore / 35))),
     };
     setResult(res);
     setPhase('OVER');
@@ -224,7 +292,7 @@ export const NumberChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     setTyped('');
     setScore(0);
     setSolved(0);
-    setTimeLeft(45);
+    setTimeLeft(120);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -307,21 +375,21 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState(0);
   const [attempts, setAttempts] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(120);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const totalWords = 6;
   const item = SPELLING_ITEMS[idx % SPELLING_ITEMS.length];
 
-  const finishSpelling = (finalScore: number, totalAttempts: number) => {
-    const acc = Math.max(60, Math.round((totalWords / Math.max(totalWords, totalAttempts)) * 100));
+  const finishSpelling = (finalScore: number, solvedWords: number, totalAttempts: number) => {
+    const acc = Math.max(60, Math.round((Math.max(1, solvedWords) / Math.max(1, totalAttempts)) * 100));
     const res: GameResult = {
       gameId,
       score: finalScore,
-      wpm: Math.max(12, Math.round(totalWords * 3.5)),
+      wpm: Math.max(10, Math.round(solvedWords * 1.8)),
       accuracy: acc,
-      starsEarned: Math.max(10, Math.min(35, Math.round(finalScore / 25))),
+      starsEarned: Math.max(10, Math.min(40, Math.round(finalScore / 35))),
     };
     setResult(res);
     setPhase('OVER');
@@ -334,11 +402,26 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
     setTyped('');
     setScore(0);
     setAttempts(0);
+    setTimeLeft(120);
     setFeedback(null);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const t = window.setInterval(() => {
+      setTimeLeft((p) => Math.max(0, p - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      finishSpelling(score, idx, attempts);
+    }
+  }, [phase, timeLeft]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -349,15 +432,12 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
 
     if (clean === item.word) {
       soundEngine.playCoin();
-      const nextScore = score + item.word.length * 25;
+      const roundBonus = (idx + 1) % SPELLING_ITEMS.length === 0 ? 75 : 0;
+      const nextScore = score + item.word.length * 25 + roundBonus;
       setScore(nextScore);
       setTyped('');
       setFeedback('Spot on!');
-      if (idx + 1 >= totalWords) {
-        finishSpelling(nextScore + 50, nextAttempts);
-      } else {
-        setIdx((i) => i + 1);
-      }
+      setIdx((i) => i + 1);
     } else {
       soundEngine.playError();
       setFeedback(`Not quite—check your spelling! Starts with "${item.word[0].toUpperCase()}" (${item.word.length} letters).`);
@@ -367,7 +447,7 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
   return (
     <GameFrame
       title="Spelling Challenge"
-      subtitle="Read the definition and phonetic clue, then type the correctly spelled English word!"
+      subtitle="Read the definition and phonetic clue, then type as many correctly spelled words as you can in 2 minutes!"
       instructions={[
         'Read each child-friendly definition and pronunciation guide.',
         'Type the word accurately and press Enter to submit.',
@@ -377,6 +457,7 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
       difficulty={difficulty}
       setDifficulty={setDifficulty}
       score={score}
+      timeLeft={timeLeft}
       bestScore={bestScore}
       onStart={startGame}
       onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
@@ -391,7 +472,7 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <SpellCheck className="h-4 w-4 text-emerald-600" />
-            Word {idx + 1} of {totalWords}
+            Word {idx + 1} · Solved: {idx}
           </span>
           <span className="font-mono-typing">Pronounced: {item.phonetic}</span>
         </div>
@@ -438,31 +519,33 @@ export const SpellingChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
 export const TypingChampionship: React.FC<CommonGameProps> = ({ gameId, bestScore, onFinish, onExit }) => {
   const [phase, setPhase] = useState<GamePhase>('TITLE');
   const [difficulty, setDifficulty] = useState<Difficulty>('Medium');
+  const [promptIdx, setPromptIdx] = useState(0);
   const [promptText, setPromptText] = useState(CHAMPIONSHIP_PROMPTS[0]);
   const [typed, setTyped] = useState('');
   const [ghostPct, setGhostPct] = useState(0);
   const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(120);
+  const [totalChars, setTotalChars] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [mistakes, setMistakes] = useState(0);
+  const [roundsBeatGhost, setRoundsBeatGhost] = useState(0);
   const [result, setResult] = useState<GameResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const ghostWpm = difficulty === 'Easy' ? 18 : difficulty === 'Medium' ? 28 : 40;
 
-  const finishChamp = (finalTyped: string, ms: number, errCount: number) => {
-    const minutes = Math.max(0.08, ms / 60000);
-    const wpm = Math.max(5, Math.round(finalTyped.length / 5 / minutes));
-    const acc = Math.max(0, Math.min(100, Math.round(((finalTyped.length - errCount) / Math.max(1, finalTyped.length)) * 100)));
-    const beatGhost = ghostPct < 100;
-    const finalScore = wpm * 12 + acc * 3 + (beatGhost ? 150 : 0);
+  const finishChamp = (finalScore: number, charsCount: number, errCount: number) => {
+    const wpm = Math.max(5, Math.round(charsCount / 5 / 2));
+    const acc = Math.max(0, Math.min(100, Math.round(((charsCount - errCount) / Math.max(1, charsCount)) * 100)));
+    const totalScore = finalScore + wpm * 6;
     const res: GameResult = {
       gameId,
-      score: finalScore,
+      score: totalScore,
       wpm,
       accuracy: acc,
-      starsEarned: beatGhost ? 40 : 18,
+      starsEarned: Math.max(15, Math.min(45, 18 + roundsBeatGhost * 6)),
     };
-    setScore(finalScore);
+    setScore(totalScore);
     setResult(res);
     setPhase('OVER');
     soundEngine.playAchievement();
@@ -471,16 +554,34 @@ export const TypingChampionship: React.FC<CommonGameProps> = ({ gameId, bestScor
 
   const startGame = () => {
     const idx = difficulty === 'Easy' ? 0 : difficulty === 'Medium' ? 1 : 2;
+    setPromptIdx(idx);
     setPromptText(CHAMPIONSHIP_PROMPTS[idx]);
     setTyped('');
     setGhostPct(0);
     setScore(0);
+    setTimeLeft(120);
+    setTotalChars(0);
     setElapsedMs(0);
     setMistakes(0);
+    setRoundsBeatGhost(0);
     setResult(null);
     setPhase('PLAYING');
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const t = window.setInterval(() => {
+      setTimeLeft((p) => Math.max(0, p - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      finishChamp(score, totalChars + typed.length, mistakes);
+    }
+  }, [phase, timeLeft]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
@@ -504,31 +605,42 @@ export const TypingChampionship: React.FC<CommonGameProps> = ({ gameId, bestScor
       const idx = val.length - 1;
       if (val[idx] === promptText[idx]) {
         soundEngine.playKeyClick();
+        setScore((s) => s + 5);
       } else {
         soundEngine.playError();
         setMistakes((m) => m + 1);
       }
     }
     setTyped(val);
-    setScore(Math.round((val.length / promptText.length) * 300));
     if (val.length >= promptText.length) {
-      finishChamp(val, elapsedMs, mistakes);
+      const beatGhost = ghostPct < 100;
+      soundEngine.playCoin();
+      if (beatGhost) setRoundsBeatGhost((b) => b + 1);
+      setScore((s) => s + 150 + (beatGhost ? 100 : 0));
+      setTotalChars((c) => c + val.length);
+      const nextIdx = (promptIdx + 1) % CHAMPIONSHIP_PROMPTS.length;
+      setPromptIdx(nextIdx);
+      setPromptText(CHAMPIONSHIP_PROMPTS[nextIdx]);
+      setTyped('');
+      setElapsedMs(0);
+      setGhostPct(0);
     }
   };
 
   return (
     <GameFrame
       title="Typing Championship"
-      subtitle="Race head-to-head against a live Championship Pace Ghost to beat your personal best!"
+      subtitle="Race head-to-head for 2 minutes against a live Championship Pace Ghost across endless passages!"
       instructions={[
-        `Outrun the Championship Ghost pacing at ${ghostWpm} WPM.`,
-        'Type the full championship sentence accurately from start to finish.',
-        'Cross 100% ahead of the ghost to claim the 150-point Trophy Bonus!',
+        `Outrun the Championship Ghost pacing at ${ghostWpm} WPM on every passage.`,
+        'Finishing a passage awards a 150-point clear bonus and starts the next round.',
+        'Cross 100% ahead of the ghost for an extra 100-point Trophy Bonus!',
       ]}
       phase={phase}
       difficulty={difficulty}
       setDifficulty={setDifficulty}
       score={score}
+      timeLeft={timeLeft}
       bestScore={bestScore}
       onStart={startGame}
       onTogglePause={() => setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
