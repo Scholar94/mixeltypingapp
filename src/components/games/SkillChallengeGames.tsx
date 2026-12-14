@@ -72,16 +72,16 @@ export const AlphabetChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((p) => {
-        if (p <= 1) {
-          finishChallenge(score, errors, typed.length + roundIdx * 20);
-          return 0;
-        }
-        return p - 1;
-      });
+      setTimeLeft((p) => Math.max(0, p - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, errors, typed.length, roundIdx]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      finishChallenge(score, errors, typed.length + roundIdx * 20);
+    }
+  }, [phase, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
@@ -233,16 +233,16 @@ export const NumberChallenge: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((p) => {
-        if (p <= 1) {
-          finishNumbers(score, solved);
-          return 0;
-        }
-        return p - 1;
-      });
+      setTimeLeft((p) => Math.max(0, p - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, solved]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      finishNumbers(score, solved);
+    }
+  }, [phase, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;

@@ -287,11 +287,15 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     onFinish(res);
   };
 
+  const itemsRef = useRef<FloatingItem[]>([]);
+
   const startGame = () => {
-    setItems([
+    const initial: FloatingItem[] = [
       { id: nextId.current++, text: pickWord(difficulty), x: 20, y: 82, speed: difficulty === 'Easy' ? 0.55 : difficulty === 'Medium' ? 0.72 : 0.9, colorIdx: 0 },
       { id: nextId.current++, text: pickWord(difficulty), x: 65, y: 92, speed: difficulty === 'Easy' ? 0.5 : difficulty === 'Medium' ? 0.68 : 0.85, colorIdx: 1 },
-    ]);
+    ];
+    itemsRef.current = initial;
+    setItems(initial);
     setTyped('');
     setScore(0);
     setLives(5);
@@ -306,65 +310,61 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const tick = window.setInterval(() => {
-      setItems((prev) => {
-        let lost = 0;
-        const moved = prev
-          .map((b) => ({ ...b, y: b.y - b.speed }))
-          .filter((b) => {
-            if (b.y < -8) {
-              lost++;
-              return false;
-            }
-            return true;
-          });
-        if (lost > 0) {
-          soundEngine.playError();
-          setLives((l) => {
-            const nl = Math.max(0, l - lost);
-            if (nl === 0) {
-              finishGame(score, hits, mistakes + lost, 45 - timeLeft);
-            }
-            return nl;
-          });
-        }
-        const maxCount = difficulty === 'Easy' ? 4 : 5;
-        if (moved.length < maxCount && Math.random() < 0.14) {
-          moved.push({
-            id: nextId.current++,
-            text: pickWord(difficulty),
-            x: 10 + Math.random() * 76,
-            y: 94,
-            speed: (difficulty === 'Easy' ? 0.48 : difficulty === 'Medium' ? 0.65 : 0.85) + Math.random() * 0.25,
-            colorIdx: Math.floor(Math.random() * 4),
-          });
-        }
-        return moved;
-      });
+      let lost = 0;
+      const moved = itemsRef.current
+        .map((b) => ({ ...b, y: b.y - b.speed }))
+        .filter((b) => {
+          if (b.y < -8) {
+            lost++;
+            return false;
+          }
+          return true;
+        });
+      const maxCount = difficulty === 'Easy' ? 4 : 5;
+      if (moved.length < maxCount && Math.random() < 0.14) {
+        moved.push({
+          id: nextId.current++,
+          text: pickWord(difficulty),
+          x: 10 + Math.random() * 76,
+          y: 94,
+          speed: (difficulty === 'Easy' ? 0.48 : difficulty === 'Medium' ? 0.65 : 0.85) + Math.random() * 0.25,
+          colorIdx: Math.floor(Math.random() * 4),
+        });
+      }
+      itemsRef.current = moved;
+      setItems(moved);
+      if (lost > 0) {
+        soundEngine.playError();
+        setMistakes((m) => m + lost);
+        setLives((l) => Math.max(0, l - lost));
+      }
     }, 55);
     return () => window.clearInterval(tick);
-  }, [phase, difficulty, score, hits, mistakes, timeLeft]);
+  }, [phase, difficulty]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          finishGame(score, hits, mistakes, 45);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, hits, mistakes]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && (lives === 0 || timeLeft === 0)) {
+      finishGame(score, hits, mistakes, 45 - timeLeft);
+    }
+  }, [phase, lives, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
     const clean = val.trim().toLowerCase();
-    const match = items.find((b) => b.text === clean);
+    const match = itemsRef.current.find((b) => b.text === clean);
     if (match) {
       soundEngine.playPop();
-      setItems((prev) => prev.filter((b) => b.id !== match.id));
+      const kept = itemsRef.current.filter((b) => b.id !== match.id);
+      itemsRef.current = kept;
+      setItems(kept);
       setScore((s) => s + match.text.length * 20);
       setHits((h) => h + 1);
       setTyped('');
@@ -401,22 +401,51 @@ export const MixelBalloonPop: React.FC<CommonGameProps> = ({ gameId, bestScore, 
     >
       <div
         onClick={() => inputRef.current?.focus()}
-        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-b from-sky-100 via-sky-50 to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-950"
+        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-b from-sky-400 via-sky-200 to-emerald-100 dark:from-slate-900 dark:via-sky-950 dark:to-slate-950 cursor-text"
       >
-        {items.map((b) => (
-          <div
-            key={b.id}
-            style={{ left: `${b.x}%`, top: `${b.y}%`, transform: 'translate(-50%, -50%)' }}
-            className="absolute flex flex-col items-center"
-          >
+        {/* Illustrated Sky Sun & Fluffy Clouds */}
+        <svg
+          viewBox="0 0 800 384"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+        >
+          <circle cx="710" cy="64" r="36" fill="#FDE047" opacity="0.85" />
+          <g fill="white" opacity="0.55">
+            <ellipse cx="140" cy="78" rx="52" ry="20" />
+            <ellipse cx="170" cy="72" rx="34" ry="22" />
+            <ellipse cx="430" cy="110" rx="64" ry="22" />
+            <ellipse cx="465" cy="100" rx="38" ry="24" />
+          </g>
+          <path d="M0 384 L0 330 Q180 285 400 335 T800 315 L800 384 Z" fill="#10B981" opacity="0.35" />
+        </svg>
+
+        {items.map((b) => {
+          const balloonHex = ['#2563EB', '#9333EA', '#EA580C', '#059669'][b.colorIdx];
+          const isMatchPrefix = typed.length > 0 && b.text.startsWith(typed);
+          return (
             <div
-              className={`flex min-w-14 h-16 items-center justify-center rounded-full border-2 px-3 font-mono-typing text-lg font-bold shadow-sm ${LANE_COLORS[b.colorIdx]}`}
+              key={b.id}
+              style={{ left: `${b.x}%`, top: `${b.y}%`, transform: 'translate(-50%, -50%)' }}
+              className="absolute flex flex-col items-center"
             >
-              {b.text}
+              <div className="relative flex flex-col items-center">
+                <div
+                  style={{ background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), ${balloonHex} 58%)` }}
+                  className={`flex min-w-16 h-20 items-center justify-center rounded-[50%_50%_48%_48%/54%_54%_46%_46%] border-2 px-4 font-mono-typing text-lg font-extrabold text-white shadow-lg ${
+                    isMatchPrefix ? 'border-amber-300 scale-110' : 'border-white/50'
+                  }`}
+                >
+                  {b.text}
+                </div>
+                <div style={{ borderTopColor: balloonHex }} className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent -mt-0.5" />
+                <svg width="16" height="30" viewBox="0 0 16 30" aria-hidden="true">
+                  <path d="M8 0 Q13 8 8 15 T8 30" fill="none" stroke="rgba(100,116,139,0.7)" strokeWidth="1.5" />
+                </svg>
+              </div>
             </div>
-            <div className="h-6 w-0.5 bg-slate-400/70" />
-          </div>
-        ))}
+          );
+        })}
         {phase === 'PAUSED' && (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs">
             <p className="rounded-xl bg-white dark:bg-slate-900 px-6 py-3 font-bold text-slate-900 dark:text-white">
@@ -490,8 +519,12 @@ export const KeyboardNinja: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     };
   };
 
+  const targetsRef = useRef<DojoTarget[]>([]);
+
   const startGame = () => {
-    setTargets([spawnTarget(difficulty), spawnTarget(difficulty)]);
+    const initial = [spawnTarget(difficulty), spawnTarget(difficulty)];
+    targetsRef.current = initial;
+    setTargets(initial);
     setTyped('');
     setScore(0);
     setCombo(0);
@@ -506,60 +539,57 @@ export const KeyboardNinja: React.FC<CommonGameProps> = ({ gameId, bestScore, on
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const loop = window.setInterval(() => {
-      setTargets((prev) => {
-        let expired = 0;
-        const kept = prev
-          .map((t) => ({ ...t, ttl: t.ttl - 1 }))
-          .filter((t) => {
-            if (t.ttl <= 0) {
-              expired++;
-              return false;
-            }
-            return true;
-          });
-        if (expired > 0) {
-          setCombo(0);
-          soundEngine.playError();
-          setLives((l) => {
-            const nl = Math.max(0, l - expired);
-            if (nl === 0) finishGame(score, hits);
-            return nl;
-          });
-        }
-        while (kept.length < (difficulty === 'Easy' ? 3 : 4)) {
-          kept.push(spawnTarget(difficulty));
-        }
-        return kept;
-      });
+      let expired = 0;
+      const kept = targetsRef.current
+        .map((t) => ({ ...t, ttl: t.ttl - 1 }))
+        .filter((t) => {
+          if (t.ttl <= 0) {
+            expired++;
+            return false;
+          }
+          return true;
+        });
+      while (kept.length < (difficulty === 'Easy' ? 3 : 4)) {
+        kept.push(spawnTarget(difficulty));
+      }
+      targetsRef.current = kept;
+      setTargets(kept);
+      if (expired > 0) {
+        setCombo(0);
+        soundEngine.playError();
+        setLives((l) => Math.max(0, l - expired));
+      }
     }, 90);
     return () => window.clearInterval(loop);
-  }, [phase, difficulty, score, hits]);
+  }, [phase, difficulty]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          finishGame(score, hits);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, hits]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && (lives === 0 || timeLeft === 0)) {
+      finishGame(score, hits);
+    }
+  }, [phase, lives, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
     const clean = val.trim().toLowerCase();
-    const match = targets.find((t) => t.text === clean);
+    const match = targetsRef.current.find((t) => t.text === clean);
     if (match) {
       soundEngine.playPop();
       const nextCombo = combo + 1;
       setCombo(nextCombo);
       setHits((h) => h + 1);
       setScore((s) => s + 25 + nextCombo * 5);
-      setTargets((prev) => [...prev.filter((t) => t.id !== match.id), spawnTarget(difficulty)]);
+      const nextTargets = [...targetsRef.current.filter((t) => t.id !== match.id), spawnTarget(difficulty)];
+      targetsRef.current = nextTargets;
+      setTargets(nextTargets);
       setTyped('');
     } else if (difficulty === 'Easy' && clean.length >= 1) {
       setCombo(0);
@@ -594,8 +624,12 @@ export const KeyboardNinja: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     >
       <div
         onClick={() => inputRef.current?.focus()}
-        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 text-white"
+        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-b from-stone-900 via-slate-900 to-amber-950 text-white cursor-text"
       >
+        <svg viewBox="0 0 800 384" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 w-full h-full opacity-20 pointer-events-none">
+          <circle cx="400" cy="192" r="130" fill="none" stroke="#F59E0B" strokeWidth="3" />
+          <line x1="0" y1="320" x2="800" y2="320" stroke="#F59E0B" strokeWidth="2" />
+        </svg>
         <div className="absolute top-3 left-4 text-xs font-mono-typing text-amber-400">
           Combo Streak: {combo}x
         </div>
@@ -605,14 +639,14 @@ export const KeyboardNinja: React.FC<CommonGameProps> = ({ gameId, bestScore, on
             <div
               key={t.id}
               style={{ left: `${t.x}%`, top: `${t.y}%`, transform: 'translate(-50%, -50%)' }}
-              className="absolute flex flex-col items-center gap-1"
+              className="absolute flex flex-col items-center gap-1.5"
             >
-              <div className="rounded-xl border-2 border-orange-400 bg-slate-800 px-4 py-2 font-mono-typing text-lg font-bold shadow-lg">
+              <div className="rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-slate-800 to-slate-950 px-5 py-2.5 font-mono-typing text-lg font-bold shadow-xl">
                 {t.text}
               </div>
-              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-700">
+              <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
                 <div
-                  className={`h-full ${pct > 40 ? 'bg-emerald-400' : 'bg-rose-500'}`}
+                  className={`h-full transition-all ${pct > 40 ? 'bg-emerald-400' : 'bg-rose-500'}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -661,11 +695,15 @@ export const FallingLetters: React.FC<CommonGameProps> = ({ gameId, bestScore, o
     onFinish(res);
   };
 
+  const tilesRef = useRef<FloatingItem[]>([]);
+
   const startGame = () => {
-    setTiles([
+    const initial: FloatingItem[] = [
       { id: nextId.current++, text: pickWord(difficulty), x: 25, y: 6, speed: 0.6, colorIdx: 0 },
       { id: nextId.current++, text: pickWord(difficulty), x: 70, y: 12, speed: 0.55, colorIdx: 2 },
-    ]);
+    ];
+    tilesRef.current = initial;
+    setTiles(initial);
     setTyped('');
     setScore(0);
     setLives(5);
@@ -679,62 +717,59 @@ export const FallingLetters: React.FC<CommonGameProps> = ({ gameId, bestScore, o
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const tick = window.setInterval(() => {
-      setTiles((prev) => {
-        let hitFloor = 0;
-        const kept = prev
-          .map((item) => ({ ...item, y: item.y + item.speed }))
-          .filter((item) => {
-            if (item.y > 92) {
-              hitFloor++;
-              return false;
-            }
-            return true;
-          });
-        if (hitFloor > 0) {
-          soundEngine.playError();
-          setLives((l) => {
-            const nl = Math.max(0, l - hitFloor);
-            if (nl === 0) finishGame(score, hits);
-            return nl;
-          });
-        }
-        if (kept.length < 5 && Math.random() < 0.13) {
-          kept.push({
-            id: nextId.current++,
-            text: pickWord(difficulty),
-            x: 12 + Math.random() * 76,
-            y: 4,
-            speed: (difficulty === 'Easy' ? 0.55 : difficulty === 'Medium' ? 0.72 : 0.92) + Math.random() * 0.2,
-            colorIdx: Math.floor(Math.random() * 4),
-          });
-        }
-        return kept;
-      });
+      let hitFloor = 0;
+      const kept = tilesRef.current
+        .map((item) => ({ ...item, y: item.y + item.speed }))
+        .filter((item) => {
+          if (item.y > 92) {
+            hitFloor++;
+            return false;
+          }
+          return true;
+        });
+      if (kept.length < 5 && Math.random() < 0.13) {
+        kept.push({
+          id: nextId.current++,
+          text: pickWord(difficulty),
+          x: 12 + Math.random() * 76,
+          y: 4,
+          speed: (difficulty === 'Easy' ? 0.55 : difficulty === 'Medium' ? 0.72 : 0.92) + Math.random() * 0.2,
+          colorIdx: Math.floor(Math.random() * 4),
+        });
+      }
+      tilesRef.current = kept;
+      setTiles(kept);
+      if (hitFloor > 0) {
+        soundEngine.playError();
+        setLives((l) => Math.max(0, l - hitFloor));
+      }
     }, 55);
     return () => window.clearInterval(tick);
-  }, [phase, difficulty, score, hits]);
+  }, [phase, difficulty]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          finishGame(score, hits);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, hits]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && (lives === 0 || timeLeft === 0)) {
+      finishGame(score, hits);
+    }
+  }, [phase, lives, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
     const clean = val.trim().toLowerCase();
-    const match = tiles.find((t) => t.text === clean);
+    const match = tilesRef.current.find((t) => t.text === clean);
     if (match) {
       soundEngine.playCoin();
-      setTiles((prev) => prev.filter((t) => t.id !== match.id));
+      const nextTiles = tilesRef.current.filter((t) => t.id !== match.id);
+      tilesRef.current = nextTiles;
+      setTiles(nextTiles);
       setScore((s) => s + match.text.length * 20);
       setHits((h) => h + 1);
       setTyped('');
@@ -838,8 +873,12 @@ export const WordCatcher: React.FC<CommonGameProps> = ({ gameId, bestScore, onFi
     };
   };
 
+  const dropsRef = useRef<FloatingItem[]>([]);
+
   const startGame = () => {
-    setDrops([makeDrop(difficulty)]);
+    const initial = [makeDrop(difficulty)];
+    dropsRef.current = initial;
+    setDrops(initial);
     setBasketX(50);
     setTyped('');
     setScore(0);
@@ -854,56 +893,53 @@ export const WordCatcher: React.FC<CommonGameProps> = ({ gameId, bestScore, onFi
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const tick = window.setInterval(() => {
-      setDrops((prev) => {
-        let missed = 0;
-        const kept = prev
-          .map((d) => ({ ...d, y: d.y + d.speed }))
-          .filter((d) => {
-            if (d.y > 86) {
-              missed++;
-              return false;
-            }
-            return true;
-          });
-        if (missed > 0) {
-          soundEngine.playError();
-          setLives((l) => {
-            const nl = Math.max(0, l - missed);
-            if (nl === 0) finishGame(score, caught);
-            return nl;
-          });
-        }
-        if (kept.length < 3 && Math.random() < 0.08) {
-          kept.push(makeDrop(difficulty));
-        }
-        return kept;
-      });
+      let missed = 0;
+      const kept = dropsRef.current
+        .map((d) => ({ ...d, y: d.y + d.speed }))
+        .filter((d) => {
+          if (d.y > 86) {
+            missed++;
+            return false;
+          }
+          return true;
+        });
+      if (kept.length < 3 && Math.random() < 0.08) {
+        kept.push(makeDrop(difficulty));
+      }
+      dropsRef.current = kept;
+      setDrops(kept);
+      if (missed > 0) {
+        soundEngine.playError();
+        setLives((l) => Math.max(0, l - missed));
+      }
     }, 60);
     return () => window.clearInterval(tick);
-  }, [phase, difficulty, score, caught]);
+  }, [phase, difficulty]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          finishGame(score, caught);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, caught]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && (lives === 0 || timeLeft === 0)) {
+      finishGame(score, caught);
+    }
+  }, [phase, lives, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
     const clean = val.trim().toLowerCase();
-    const match = drops.find((d) => d.text === clean);
+    const match = dropsRef.current.find((d) => d.text === clean);
     if (match) {
       soundEngine.playCoin();
       setBasketX(match.x);
-      setDrops((prev) => prev.filter((d) => d.id !== match.id));
+      const nextDrops = dropsRef.current.filter((d) => d.id !== match.id);
+      dropsRef.current = nextDrops;
+      setDrops(nextDrops);
       setScore((s) => s + match.text.length * 25);
       setCaught((c) => c + 1);
       setTyped('');
@@ -936,21 +972,31 @@ export const WordCatcher: React.FC<CommonGameProps> = ({ gameId, bestScore, onFi
     >
       <div
         onClick={() => inputRef.current?.focus()}
-        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-b from-purple-50 via-white to-emerald-50 dark:from-slate-900 dark:to-slate-950"
+        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-b from-sky-200 via-purple-50 to-emerald-100 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/40 cursor-text"
       >
+        <svg viewBox="0 0 800 384" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none opacity-45">
+          <path d="M0 384 L0 345 Q220 310 420 345 T800 330 L800 384 Z" fill="#10B981" />
+        </svg>
         {drops.map((d) => (
           <div
             key={d.id}
             style={{ left: `${d.x}%`, top: `${d.y}%`, transform: 'translate(-50%, -50%)' }}
-            className="absolute rounded-xl border-2 border-purple-400 bg-white dark:bg-slate-800 px-3.5 py-1.5 font-mono-typing text-base font-bold text-slate-900 dark:text-white shadow-sm"
+            className="absolute flex flex-col items-center"
           >
-            {d.text}
+            <svg width="36" height="18" viewBox="0 0 36 18" aria-hidden="true" className="-mb-1">
+              <path d="M2 16 Q18 -4 34 16 Z" fill="#A855F7" opacity="0.85" />
+              <line x1="6" y1="16" x2="14" y2="18" stroke="#64748B" strokeWidth="1.2" />
+              <line x1="30" y1="16" x2="22" y2="18" stroke="#64748B" strokeWidth="1.2" />
+            </svg>
+            <div className="rounded-xl border-2 border-purple-500 bg-white dark:bg-slate-800 px-3.5 py-1.5 font-mono-typing text-base font-bold text-slate-900 dark:text-white shadow-md">
+              {d.text}
+            </div>
           </div>
         ))}
-        {/* Moving Basket */}
+        {/* Moving Woven Basket */}
         <div
           style={{ left: `${basketX}%`, transform: 'translateX(-50%)' }}
-          className="absolute bottom-4 w-28 rounded-b-2xl rounded-t-md border-2 border-orange-500 bg-orange-400 py-2 text-center text-xs font-bold text-white shadow-md transition-all duration-150"
+          className="absolute bottom-3 w-32 rounded-b-2xl rounded-t-md border-2 border-amber-700 bg-gradient-to-b from-amber-400 to-orange-500 py-2 text-center text-xs font-extrabold text-white shadow-lg transition-all duration-150"
         >
           Mixel Basket
         </div>

@@ -490,6 +490,7 @@ export default function App() {
                     });
                     navigate('practice');
                   }}
+                  onStartHomeRowLesson={() => navigate('learn')}
                 />
               )}
 

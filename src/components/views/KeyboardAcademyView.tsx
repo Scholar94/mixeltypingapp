@@ -1,23 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { BookA, CheckCircle2, Command, Monitor, Search, Sparkles } from 'lucide-react';
+import { BookA, CheckCircle2, Command, Hand, Monitor, Search, Sparkles } from 'lucide-react';
 import { TYPING_DICTIONARY, WINDOWS_SHORTCUTS } from '../../data/storiesAndDictionary';
 import { AppSettings } from '../../types/mixel';
 import { soundEngine } from '../../utils/soundEngine';
+import { HandPlacementTrainer } from '../HandPlacementTrainer';
 import { InteractiveKeyboard } from '../InteractiveKeyboard';
 import { MixelMascot } from '../MixelMascot';
 
 interface KeyboardAcademyViewProps {
   settings: AppSettings;
   onPracticeWord: (word: string) => void;
+  onStartHomeRowLesson?: () => void;
 }
 
-type AcademyTab = 'demonstrations' | 'posture' | 'shortcuts' | 'dictionary';
+type AcademyTab = 'hands' | 'demonstrations' | 'posture' | 'shortcuts' | 'dictionary';
 
 export const KeyboardAcademyView: React.FC<KeyboardAcademyViewProps> = ({
   settings,
   onPracticeWord,
+  onStartHomeRowLesson,
 }) => {
-  const [tab, setTab] = useState<AcademyTab>('demonstrations');
+  const [tab, setTab] = useState<AcademyTab>('hands');
   const [demoMode, setDemoMode] = useState<'homerow' | 'topreach' | 'shift'>('homerow');
   const [demoStep, setDemoStep] = useState(0);
   const [postureImgError, setPostureImgError] = useState(false);
@@ -89,13 +92,14 @@ export const KeyboardAcademyView: React.FC<KeyboardAcademyViewProps> = ({
             Keyboard Academy
           </h1>
           <p className="mt-1 text-slate-600 dark:text-slate-300">
-            Learn proper typing technique, ergonomic posture, essential Windows shortcuts, and English vocabulary.
+            Learn proper hand placement, typing technique, ergonomic posture, shortcuts, and English vocabulary.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start">
           {(
             [
+              { id: 'hands', label: 'Hand Placement', icon: Hand },
               { id: 'demonstrations', label: 'Technique Demos', icon: Sparkles },
               { id: 'posture', label: 'Posture Training', icon: Monitor },
               { id: 'shortcuts', label: 'Shortcut Academy', icon: Command },
@@ -121,6 +125,14 @@ export const KeyboardAcademyView: React.FC<KeyboardAcademyViewProps> = ({
           })}
         </div>
       </div>
+
+      {/* 0. Interactive Hand Placement Bootcamp */}
+      {tab === 'hands' && (
+        <HandPlacementTrainer
+          layout={settings.keyboardLayout}
+          onStartHomeRowLesson={onStartHomeRowLesson}
+        />
+      )}
 
       {/* A. Typing Tutor Demonstrations */}
       {tab === 'demonstrations' && (

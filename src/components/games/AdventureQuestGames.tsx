@@ -83,15 +83,17 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     const botSpeed = difficulty === 'Easy' ? 0.45 : difficulty === 'Medium' ? 0.72 : 1.05;
     const loop = window.setInterval(() => {
       setElapsed((e) => e + 0.2);
-      setBotAPos((a) => {
-        const na = Math.min(100, a + botSpeed * (0.8 + Math.random() * 0.4));
-        if (na >= 100) finishRace(false, score, wordsTyped, elapsed);
-        return na;
-      });
+      setBotAPos((a) => Math.min(100, a + botSpeed * (0.8 + Math.random() * 0.4)));
       setBotBPos((b) => Math.min(100, b + botSpeed * (0.7 + Math.random() * 0.5)));
     }, 200);
     return () => window.clearInterval(loop);
-  }, [phase, difficulty, score, wordsTyped, elapsed]);
+  }, [phase, difficulty]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && botAPos >= 100) {
+      finishRace(false, score, wordsTyped, elapsed);
+    }
+  }, [phase, botAPos]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
@@ -137,23 +139,23 @@ export const MixelWordRace: React.FC<CommonGameProps> = ({ gameId, bestScore, on
     >
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
         {/* 3-Lane Race Track */}
-        <div className="space-y-4">
+        <div className="space-y-4 rounded-2xl bg-slate-800 p-4 border border-slate-700">
           {[
-            { label: 'Mixel Rover (You)', pos: playerPos, color: 'bg-blue-600' },
-            { label: 'Spark Bot', pos: botAPos, color: 'bg-orange-500' },
-            { label: 'Cog Bot', pos: botBPos, color: 'bg-purple-500' },
+            { label: 'Mixel Rover (You)', pos: playerPos, color: 'bg-gradient-to-r from-blue-600 to-sky-400' },
+            { label: 'Spark Bot', pos: botAPos, color: 'bg-gradient-to-r from-orange-600 to-amber-400' },
+            { label: 'Cog Bot', pos: botBPos, color: 'bg-gradient-to-r from-purple-600 to-fuchsia-400' },
           ].map((racer) => (
             <div key={racer.label} className="space-y-1">
-              <div className="flex justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <div className="flex justify-between text-xs font-semibold text-slate-200">
                 <span>{racer.label}</span>
                 <span className="font-mono-typing tabular-nums">{Math.round(racer.pos)}%</span>
               </div>
-              <div className="relative h-8 w-full rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="relative h-9 w-full rounded-xl bg-slate-900 border border-dashed border-slate-600 overflow-hidden">
                 <div
-                  className={`h-full ${racer.color} transition-all duration-150 flex items-center justify-end pr-2 text-white text-xs font-bold`}
-                  style={{ width: `${Math.max(8, racer.pos)}%` }}
+                  className={`h-full ${racer.color} transition-all duration-150 flex items-center justify-end pr-2.5 text-white text-xs font-bold shadow-md`}
+                  style={{ width: `${Math.max(10, racer.pos)}%` }}
                 >
-                  <Flag className="h-3.5 w-3.5" />
+                  <Flag className="h-4 w-4" />
                 </div>
               </div>
             </div>
@@ -224,8 +226,12 @@ export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestSc
     speed: diff === 'Easy' ? 0.45 : diff === 'Medium' ? 0.65 : 0.88,
   });
 
+  const asteroidsRef = useRef<Asteroid[]>([]);
+
   const startGame = () => {
-    setAsteroids([makeAsteroid(difficulty), makeAsteroid(difficulty)]);
+    const initial = [makeAsteroid(difficulty), makeAsteroid(difficulty)];
+    asteroidsRef.current = initial;
+    setAsteroids(initial);
     setTyped('');
     setScore(0);
     setLives(5);
@@ -239,53 +245,50 @@ export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestSc
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const loop = window.setInterval(() => {
-      setAsteroids((prev) => {
-        let hit = 0;
-        const kept = prev
-          .map((a) => ({ ...a, y: a.y + a.speed }))
-          .filter((a) => {
-            if (a.y > 84) {
-              hit++;
-              return false;
-            }
-            return true;
-          });
-        if (hit > 0) {
-          soundEngine.playError();
-          setLives((l) => {
-            const nl = Math.max(0, l - hit);
-            if (nl === 0) finishMission(score, cleared);
-            return nl;
-          });
-        }
-        if (kept.length < 4 && Math.random() < 0.1) kept.push(makeAsteroid(difficulty));
-        return kept;
-      });
+      let hit = 0;
+      const kept = asteroidsRef.current
+        .map((a) => ({ ...a, y: a.y + a.speed }))
+        .filter((a) => {
+          if (a.y > 84) {
+            hit++;
+            return false;
+          }
+          return true;
+        });
+      if (kept.length < 4 && Math.random() < 0.1) kept.push(makeAsteroid(difficulty));
+      asteroidsRef.current = kept;
+      setAsteroids(kept);
+      if (hit > 0) {
+        soundEngine.playError();
+        setLives((l) => Math.max(0, l - hit));
+      }
     }, 60);
     return () => window.clearInterval(loop);
-  }, [phase, difficulty, score, cleared]);
+  }, [phase, difficulty]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((p) => {
-        if (p <= 1) {
-          finishMission(score, cleared);
-          return 0;
-        }
-        return p - 1;
-      });
+      setTimeLeft((p) => Math.max(0, p - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, cleared]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && (lives === 0 || timeLeft === 0)) {
+      finishMission(score, cleared);
+    }
+  }, [phase, lives, timeLeft]);
 
   const handleType = (val: string) => {
     if (phase !== 'PLAYING') return;
     const clean = val.trim().toLowerCase();
-    const match = asteroids.find((a) => a.word === clean);
+    const match = asteroidsRef.current.find((a) => a.word === clean);
     if (match) {
       soundEngine.playLaser();
-      setAsteroids((prev) => prev.filter((a) => a.id !== match.id));
+      const kept = asteroidsRef.current.filter((a) => a.id !== match.id);
+      asteroidsRef.current = kept;
+      setAsteroids(kept);
       setScore((s) => s + match.word.length * 25);
       setCleared((c) => c + 1);
       setTyped('');
@@ -318,19 +321,27 @@ export const SpaceTypingAdventure: React.FC<CommonGameProps> = ({ gameId, bestSc
     >
       <div
         onClick={() => inputRef.current?.focus()}
-        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white"
+        className="relative h-96 w-full overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-950 text-white cursor-text"
       >
+        <svg viewBox="0 0 800 384" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none opacity-75">
+          <circle cx="95" cy="60" r="1.5" fill="#fff" />
+          <circle cx="210" cy="110" r="2" fill="#93C5FD" />
+          <circle cx="380" cy="48" r="1.5" fill="#fff" />
+          <circle cx="520" cy="135" r="2" fill="#FDE047" />
+          <circle cx="670" cy="70" r="28" fill="#6366F1" opacity="0.28" />
+          <ellipse cx="670" cy="70" rx="48" ry="12" fill="none" stroke="#A5B4FC" strokeWidth="2.5" opacity="0.4" transform="rotate(-18 670 70)" />
+        </svg>
         {asteroids.map((a) => (
           <div
             key={a.id}
             style={{ left: `${a.x}%`, top: `${a.y}%`, transform: 'translate(-50%, -50%)' }}
-            className="absolute rounded-full border border-cyan-400/50 bg-slate-900 px-3.5 py-1.5 font-mono-typing text-sm font-bold text-amber-300 shadow-md"
+            className="absolute rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-stone-700 to-stone-900 px-4 py-2 font-mono-typing text-sm font-bold text-amber-200 shadow-lg"
           >
             {a.word}
           </div>
         ))}
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center">
-          <div className="rounded-full bg-blue-600 p-3 shadow-lg">
+          <div className="rounded-full bg-gradient-to-b from-blue-500 to-indigo-700 p-3.5 shadow-xl border border-sky-300/40">
             <Rocket className="h-6 w-6 text-white" />
           </div>
           <span className="mt-1 text-[11px] font-mono-typing text-sky-300">Sector Shield Active</span>
@@ -387,16 +398,16 @@ export const TypingTreasureHunt: React.FC<CommonGameProps> = ({ gameId, bestScor
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((p) => {
-        if (p <= 1) {
-          finishHunt(false, score);
-          return 0;
-        }
-        return p - 1;
-      });
+      setTimeLeft((p) => Math.max(0, p - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      finishHunt(false, score);
+    }
+  }, [phase, timeLeft]);
 
   const currentStage = TREASURE_STAGES[stageIdx];
 
@@ -521,16 +532,16 @@ export const SentenceBuilder: React.FC<CommonGameProps> = ({ gameId, bestScore, 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const t = window.setInterval(() => {
-      setTimeLeft((p) => {
-        if (p <= 1) {
-          finishBuilder(score, index);
-          return 0;
-        }
-        return p - 1;
-      });
+      setTimeLeft((p) => Math.max(0, p - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [phase, score, index]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'PLAYING' && timeLeft === 0) {
+      finishBuilder(score, index);
+    }
+  }, [phase, timeLeft]);
 
   const current = SENTENCE_PUZZLES[index % SENTENCE_PUZZLES.length];
 

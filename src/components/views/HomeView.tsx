@@ -8,6 +8,7 @@ import {
   Flame,
   Gamepad2,
   GraduationCap,
+  Hand,
   Play,
   Sparkles,
   Target,
@@ -77,6 +78,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ profile, onNavigate, onStart
             >
               <Target className="h-4 w-4 text-orange-500" />
               Start Smart Drill
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('academy')}
+              className="inline-flex items-center gap-2 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 px-5 py-3 text-sm font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap shrink-0"
+            >
+              <Hand className="h-4 w-4 text-orange-500" />
+              Learn Hand Placement
             </button>
             <button
               type="button"

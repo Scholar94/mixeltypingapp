@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
 import {
+  Anchor,
   Award,
   BookOpenCheck,
+  Bot,
   Calculator,
+  Car,
+  Castle,
   Compass,
   Flag,
   Gamepad2,
   Layers,
+  Plane,
   Rocket,
   Sparkles,
   SpellCheck,
   Swords,
+  Utensils,
   Wind,
 } from 'lucide-react';
 import { ChildProfile } from '../../types/mixel';
@@ -33,6 +39,14 @@ import {
   SpellingChallenge,
   TypingChampionship,
 } from './SkillChallengeGames';
+import {
+  CastleArchersDefense,
+  GrandPrixHighway,
+  MixelKitchenChef,
+  OceanSubmarineExplorer,
+  RobotFactoryBuilder,
+  SkySquadronDefender,
+} from './RealisticCanvasGames';
 
 interface GameCatalogItem {
   id: string;
@@ -166,6 +180,66 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
     icon: Award,
     accent: 'text-blue-600 bg-blue-50 dark:bg-blue-950/60',
   },
+  {
+    id: 'sky_squadron',
+    number: 13,
+    title: 'Sky Squadron Defender',
+    category: 'Arcade',
+    description: 'Pilot Mixel’s fighter jet above clouds and fire twin plasma lasers at saucer drones.',
+    focus: 'Target locking & speed',
+    icon: Plane,
+    accent: 'text-sky-600 bg-sky-50 dark:bg-sky-950/60',
+  },
+  {
+    id: 'kitchen_chef',
+    number: 14,
+    title: 'Mixel Kitchen Chef',
+    category: 'Arcade',
+    description: 'Cook burgers, pizza, tacos, and smoothies for hungry diner customers before timers run out.',
+    focus: 'Multi-target word scanning',
+    icon: Utensils,
+    accent: 'text-amber-600 bg-amber-50 dark:bg-amber-950/60',
+  },
+  {
+    id: 'ocean_submarine',
+    number: 15,
+    title: 'Ocean Submarine Explorer',
+    category: 'Adventure',
+    description: 'Steer Mixel’s yellow submarine through sunlit reefs and pulse sonar at sea treasures.',
+    focus: 'Smooth focus & deep-sea discovery',
+    icon: Anchor,
+    accent: 'text-cyan-600 bg-cyan-50 dark:bg-cyan-950/60',
+  },
+  {
+    id: 'grand_prix',
+    number: 16,
+    title: 'Grand Prix Highway',
+    category: 'Adventure',
+    description: 'Race down a 3D perspective highway! Trigger blue flame Turbo Boosts to overtake rivals.',
+    focus: 'Continuous sprint bursts',
+    icon: Car,
+    accent: 'text-blue-600 bg-blue-50 dark:bg-blue-950/60',
+  },
+  {
+    id: 'castle_defense',
+    number: 17,
+    title: 'Castle Archers Defense',
+    category: 'Adventure',
+    description: 'Defend the sunset fortress by loosing arcing golden arrows at advancing clockwork knights.',
+    focus: 'Accuracy under pressure',
+    icon: Castle,
+    accent: 'text-orange-600 bg-orange-50 dark:bg-orange-950/60',
+  },
+  {
+    id: 'robot_factory',
+    number: 18,
+    title: 'Robot Factory Builder',
+    category: 'Skill',
+    description: 'Grab blueprint part crates off a moving conveyor belt to build Mixel Bots stage by stage.',
+    focus: 'Precision assembly rhythm',
+    icon: Bot,
+    accent: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60',
+  },
 ];
 
 interface TypingGamesHubProps {
@@ -199,6 +273,12 @@ export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameC
       case 'number_challenge': return <NumberChallenge {...commonProps} />;
       case 'spelling_challenge': return <SpellingChallenge {...commonProps} />;
       case 'typing_championship': return <TypingChampionship {...commonProps} />;
+      case 'sky_squadron': return <SkySquadronDefender {...commonProps} />;
+      case 'kitchen_chef': return <MixelKitchenChef {...commonProps} />;
+      case 'ocean_submarine': return <OceanSubmarineExplorer {...commonProps} />;
+      case 'grand_prix': return <GrandPrixHighway {...commonProps} />;
+      case 'castle_defense': return <CastleArchersDefense {...commonProps} />;
+      case 'robot_factory': return <RobotFactoryBuilder {...commonProps} />;
     }
   }
 
@@ -213,7 +293,7 @@ export const TypingGamesHub: React.FC<TypingGamesHubProps> = ({ profile, onGameC
             Mixel Typing Arcade
           </h1>
           <p className="mt-1 text-slate-600 dark:text-slate-300">
-            Twelve complete offline educational games to build reflexes, spelling, numbers, and typing speed.
+            Eighteen complete offline educational games with animated worlds to build reflexes, spelling, and typing speed.
           </p>
         </div>
 
